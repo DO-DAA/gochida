@@ -1,253 +1,302 @@
-import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
 import React from 'react';
-import {
-  Alert,
-  Image,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
-import { Button } from '../components/Button';
-import { Chip } from '../components/Chip';
-import { SectionHeader } from '../components/SectionHeader';
-import { StepIndicator } from '../components/StepIndicator';
+import { View, Text, StyleSheet, ScrollView, Image } from 'react-native';
+import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { useRequest } from '../context/RequestContext';
+import { useRequestFlow, MAX_PHOTOS } from '../hooks/useRequestFlow';
 import { theme } from '../theme';
+import { Chip } from '../components/Chip';
+import { Button } from '../components/Button';
+import { AppHeader } from '../components/Header';
+import { ProcessBottomNav } from '../components/ProcessBottomNav';
+import { ProcessCta } from '../components/ProcessCta';
+import { ASSET, LOCATIONS, SYMPTOMS } from '../data/mockData';
+import { PressableScale } from '../components/ui/PressableScale';
 
-const LOCATIONS = ['거실', '주방', '욕실', '침실', '베란다', '현관', '기타'];
-const SYMPTOMS = ['파손/고장', '소음', '누수', '작동 불량', '악취', '기타'];
-
-export default function UploadScreen() {
-  const {
-    imageUris,
-    setImageUris,
-    imageBase64s,
-    setImageBase64s,
-    location,
-    setLocation,
-    symptom,
-    setSymptom,
-    setAnalysisResult,
-  } = useRequest();
-
-  const pickImage = async () => {
-    if (imageUris.length >= 3) {
-      Alert.alert('안내', '사진은 최대 3장까지만 첨부할 수 있습니다.');
-      return;
-    }
-
-    try {
-      const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!permissionResult.granted) {
-        Alert.alert('권한 필요', '사진을 첨부하려면 갤러리 접근 권한이 필요합니다.');
-        return;
-      }
-
-      const result = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ['images'],
-        allowsMultipleSelection: true,
-        selectionLimit: 3 - imageUris.length,
-        quality: 0.7,
-        base64: true,
-      });
-
-      if (!result.canceled && result.assets && result.assets.length > 0) {
-        const newUris = result.assets.map(a => a.uri);
-        const newBase64s = result.assets.map(a => a.base64 || '');
-
-        setImageUris([...imageUris, ...newUris].slice(0, 3));
-        setImageBase64s([...imageBase64s, ...newBase64s].slice(0, 3));
-      }
-    } catch (error) {
-      console.error(error);
-      Alert.alert('오류', '이미지를 불러오는 중 문제가 발생했습니다.');
-    }
-  };
-
-  const removeImage = (index: number) => {
-    const newUris = [...imageUris];
-    newUris.splice(index, 1);
-    setImageUris(newUris);
-
-    const newBase64s = [...imageBase64s];
-    newBase64s.splice(index, 1);
-    setImageBase64s(newBase64s);
-  };
-
-  const handleNext = () => {
-    if (imageUris.length === 0 || !location || !symptom) return;
-    setAnalysisResult(null);
-    router.push('/analysis');
-  };
-
-  const completed = [imageUris.length > 0, !!location, !!symptom].filter(Boolean).length;
-  const canProceed = completed === 3;
-
+function StepIndicator({ current, total, label }: { current: number, total: number, label: string }) {
   return (
-    <View style={styles.container}>
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        <StepIndicator current={1} total={2} label="요청서 작성" />
-
-        <SectionHeader
-          title="문제 상황을 보여주세요"
-          subtitle="다각도로 최대 3장까지. 사진이 정확할수록 진단도 정확해집니다."
-        />
-
-        <View style={styles.galleryRow}>
-          {imageUris.map((uri, index) => (
-            <View key={index} style={styles.tile}>
-              <Image source={{ uri }} style={styles.tileImg} />
-              <TouchableOpacity
-                style={styles.removeButton}
-                onPress={() => removeImage(index)}
-                hitSlop={8}
-              >
-                <Text style={styles.removeText}>×</Text>
-              </TouchableOpacity>
-            </View>
-          ))}
-
-          {imageUris.length < 3 && (
-            <TouchableOpacity style={styles.addTile} onPress={pickImage} activeOpacity={0.85}>
-              <Text style={styles.addPlus}>+</Text>
-              <Text style={styles.addLabel}>사진 추가</Text>
-              <Text style={styles.addCount}>{imageUris.length}/3</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        <SectionHeader title="어디에 문제가 있나요?" size="sm" />
-        <View style={styles.chipRow}>
-          {LOCATIONS.map(loc => (
-            <Chip
-              key={loc}
-              label={loc}
-              selected={location === loc}
-              onPress={() => setLocation(loc)}
-            />
-          ))}
-        </View>
-
-        <View style={{ height: theme.spacing.l }} />
-
-        <SectionHeader title="어떤 증상인가요?" size="sm" />
-        <View style={styles.chipRow}>
-          {SYMPTOMS.map(sym => (
-            <Chip
-              key={sym}
-              label={sym}
-              selected={symptom === sym}
-              onPress={() => setSymptom(sym)}
-            />
-          ))}
-        </View>
-
-        <View style={{ height: theme.spacing.xxl }} />
-      </ScrollView>
-
-      <View style={styles.footer}>
-        {!canProceed && (
-          <Text style={styles.helperText}>
-            {3 - completed}개 항목을 완료하면 분석을 시작할 수 있어요
-          </Text>
-        )}
-        <Button title="AI 분석 시작" onPress={handleNext} disabled={!canProceed} />
-      </View>
+    <View style={styles.stepIndicator}>
+      <Text style={styles.stepTitle}>{label}</Text>
+      <Text style={styles.stepCount}>{current} <Text style={{ color: theme.colors.textTertiary }}>/ {total}</Text></Text>
     </View>
   );
 }
 
-const TILE_SIZE = 100;
+export default function UploadScreen() {
+  const {
+    setLocation, setSymptom, setImageUris, setImageBase64s, submitAnalysis,
+    location, symptom, imageUris
+  } = useRequest();
+  // 사진 추가(촬영/앨범) 로직은 홈 CTA/FAB와 공유하는 useRequestFlow 훅이 담당한다.
+  // 이전 요청 초기화는 홈/FAB의 startNewRequest 시점에 수행되므로 여기서는 하지 않는다.
+  const { addPhotos } = useRequestFlow();
+
+  const photoCount = imageUris.length;
+  const done = [photoCount > 0, !!location, !!symptom].filter(Boolean).length;
+  const remaining = 3 - done;
+  const canProceed = remaining === 0;
+
+  const handleAddPhotos = () => {
+    addPhotos();
+  };
+
+  const handleRemovePhoto = (index: number) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    setImageUris(prev => prev.filter((_, i) => i !== index));
+    setImageBase64s(prev => prev.filter((_, i) => i !== index));
+  };
+
+  const handleAnalyze = () => {
+    if (!canProceed) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    // 이전 결과/에러가 남아 있어도 현재 사진·선택 기준으로 새 분석을 시작한다.
+    void submitAnalysis();
+    router.push('/analysis');
+  };
+
+  return (
+    <View style={styles.container}>
+      {/* Header */}
+      <AppHeader title="요청서 작성" onBack={() => router.back()} />
+
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <View style={{ marginBottom: 22 }}>
+          <StepIndicator current={1} total={2} label="요청서 작성" />
+        </View>
+
+        {/* Info Card */}
+        <View style={styles.infoCard}>
+          <Image source={ASSET.uploadCamera} style={styles.infoCardImage} />
+          <View style={styles.infoCardTextWrap}>
+            <Text style={styles.infoCardTitle}>사진을 올리면 시작돼요</Text>
+            <Text style={styles.infoCardSubtitle}>문제 부위가 잘 보이게 찍어주세요.</Text>
+          </View>
+        </View>
+
+        {/* Photos Section */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeaderInner}>
+            <Text style={styles.subSectionTitle}>문제 사진</Text>
+            <Text style={styles.subSectionCount}>{photoCount} / {MAX_PHOTOS} · 최대 {MAX_PHOTOS}장</Text>
+          </View>
+          <Text style={styles.subSectionDesc}>다양한 각도로 찍을수록 요청서가 정확해져요.</Text>
+
+          <View style={styles.photoContainer}>
+            {imageUris.map((uri, i) => (
+              <View key={i} style={styles.photoSlot}>
+                <Image source={{ uri }} style={styles.photoImage} />
+                <PressableScale style={styles.removePhotoBtn} onPress={() => handleRemovePhoto(i)} hitSlop={10}>
+                  <Ionicons name="close-circle" size={24} color="rgba(0,0,0,0.6)" />
+                </PressableScale>
+              </View>
+            ))}
+            {photoCount < MAX_PHOTOS && (
+              <PressableScale style={styles.addPhotoBtn} onPress={handleAddPhotos}>
+                <View style={styles.addPhotoIconWrapper}>
+                  <Ionicons name="camera" size={24} color={theme.colors.textSecondary} />
+                </View>
+                <Text style={styles.addPhotoText}>사진 추가</Text>
+              </PressableScale>
+            )}
+          </View>
+        </View>
+
+        {/* Location Section */}
+        <View style={styles.section}>
+          <Text style={styles.subSectionTitle}>어디서 발생했나요?</Text>
+          <View style={styles.chipContainer}>
+            {LOCATIONS.map((loc) => (
+              <Chip
+                key={loc}
+                label={loc}
+                selected={location === loc}
+                onPress={() => setLocation(location === loc ? '' : loc)}
+              />
+            ))}
+          </View>
+        </View>
+
+        {/* Symptom Section */}
+        <View style={styles.section}>
+          <Text style={styles.subSectionTitle}>어떤 증상인가요?</Text>
+          <View style={styles.chipContainer}>
+            {SYMPTOMS.map((sym) => (
+              <Chip
+                key={sym}
+                label={sym}
+                selected={symptom === sym}
+                onPress={() => setSymptom(symptom === sym ? '' : sym)}
+              />
+            ))}
+          </View>
+        </View>
+
+        <ProcessCta>
+          {!canProceed && (
+            <Text style={styles.footerHint}>
+              {[
+                photoCount === 0 && '사진',
+                !location && '위치',
+                !symptom && '증상',
+              ].filter(Boolean).join(' · ')}을(를) 선택하면 요청서 정리를 시작할 수 있어요
+            </Text>
+          )}
+          <Button
+            title="AI 요청서 정리 시작"
+            disabled={!canProceed}
+            onPress={handleAnalyze}
+            leftIcon={<Ionicons name="sparkles" size={20} color="#FFF" />}
+          />
+        </ProcessCta>
+
+      </ScrollView>
+
+      <ProcessBottomNav />
+    </View>
+  );
+}
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.colors.background,
   },
-  scroll: { flex: 1 },
+  scroll: {
+    flex: 1,
+  },
   scrollContent: {
-    padding: theme.spacing.l,
+    paddingHorizontal: 24,
+    paddingTop: 10,
+    paddingBottom: 120,
   },
-  galleryRow: {
+  stepIndicator: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: theme.spacing.s,
-    marginBottom: theme.spacing.xl,
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
-  tile: {
-    width: TILE_SIZE,
-    height: TILE_SIZE,
-    borderRadius: theme.borderRadius.l,
+  stepTitle: {
+    ...theme.typography.caption,
+    color: theme.colors.textPrimary,
+    fontWeight: '700',
+  },
+  stepCount: {
+    ...theme.typography.caption,
+    color: theme.colors.textPrimary,
+    fontWeight: '500',
+  },
+  infoCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.borderRadius.xxl,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    marginBottom: 28,
+    ...theme.shadows.soft,
+  },
+  infoCardImage: {
+    width: 60,
+    height: 60,
+    resizeMode: 'contain',
+  },
+  infoCardTextWrap: {
+    flex: 1,
+  },
+  infoCardTitle: {
+    ...theme.typography.bodyStrong,
+    color: theme.colors.textPrimary,
+  },
+  infoCardSubtitle: {
+    ...theme.typography.caption,
+    color: theme.colors.textSecondary,
+    marginTop: 3,
+  },
+  section: {
+    marginBottom: 30,
+  },
+  sectionHeaderInner: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    marginBottom: 6,
+  },
+  subSectionTitle: {
+    ...theme.typography.h3,
+    color: theme.colors.textPrimary,
+    marginBottom: 14,
+  },
+  subSectionCount: {
+    ...theme.typography.small,
+    color: theme.colors.textTertiary,
+  },
+  subSectionDesc: {
+    ...theme.typography.caption,
+    color: theme.colors.textSecondary,
+    marginBottom: 14,
+  },
+  photoContainer: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  photoSlot: {
+    width: 106,
+    height: 106,
+    borderRadius: 16,
     overflow: 'hidden',
     position: 'relative',
-    backgroundColor: theme.colors.surfaceMuted,
   },
-  tileImg: { width: '100%', height: '100%', resizeMode: 'cover' },
-  removeButton: {
+  photoImage: {
+    width: '100%',
+    height: '100%',
+    resizeMode: 'cover',
+  },
+  removePhotoBtn: {
     position: 'absolute',
     top: 6,
     right: 6,
-    backgroundColor: 'rgba(15, 17, 21, 0.7)',
-    width: 22,
-    height: 22,
-    borderRadius: 11,
+    backgroundColor: 'rgba(255,255,255,0.8)',
+    borderRadius: 12,
+  },
+  addPhotoBtn: {
+    width: 106,
+    height: 106,
+    borderRadius: 16,
+    backgroundColor: 'rgba(0,0,0,0.04)',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  removeText: {
-    color: '#FFF',
-    fontSize: 14,
-    fontWeight: '600',
-    lineHeight: 16,
+  addPhotoIconWrapper: {
+    marginBottom: 6,
+    opacity: 0.6,
   },
-  addTile: {
-    width: TILE_SIZE,
-    height: TILE_SIZE,
-    backgroundColor: theme.colors.surfaceMuted,
-    borderRadius: theme.borderRadius.l,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  addPlus: {
-    fontSize: 24,
-    fontWeight: '300',
+  addPhotoText: {
+    fontSize: 13,
+    fontWeight: '500',
     color: theme.colors.textSecondary,
-    marginBottom: 2,
   },
-  addLabel: {
-    ...theme.typography.small,
-    color: theme.colors.textSecondary,
-    fontWeight: '600',
-  },
-  addCount: {
-    ...theme.typography.small,
-    color: theme.colors.textTertiary,
-    marginTop: 2,
-  },
-  chipRow: {
+  chipContainer: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: theme.spacing.s,
+    gap: 10,
   },
   footer: {
-    paddingHorizontal: theme.spacing.l,
-    paddingTop: theme.spacing.m,
-    paddingBottom: theme.spacing.xl,
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 24,
+    paddingTop: 16,
+    paddingBottom: 34,
     backgroundColor: theme.colors.background,
     borderTopWidth: 1,
-    borderColor: theme.colors.divider,
+    borderTopColor: 'rgba(0,0,0,0.03)',
   },
-  helperText: {
-    ...theme.typography.small,
+  footerHint: {
+    ...theme.typography.caption,
     color: theme.colors.textTertiary,
     textAlign: 'center',
-    marginBottom: theme.spacing.s,
+    marginBottom: 12,
   },
 });

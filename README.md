@@ -10,25 +10,60 @@
 
 ---
 
+## ✅ 현재 구현 상태
+
+| 영역 | 상태 | 현재 구현 내용 |
+|---|---|---|
+| 사진 기반 요청 접수 | 완료 | 카메라·갤러리 최대 3장, 위치·증상 선택, 입력 검증 |
+| AI 요청서 작성 | 완료 | Gemini 2.5 Flash 멀티모달 분석, Mock fallback, 응답 정규화·길이 제한 |
+| 요청서 검토 | 완료 | 구조화된 요청 내용 확인, 추가 메모 전역 보관 |
+| 전문가 비교·상세 | 완료 | 조건 비교, 신뢰 지표, 작업 확인서·안심 보증서 미리보기 |
+| 상담 준비·채팅 | 로컬 Mock 완료 | 첫 메시지 생성, 상담방 생성, 메시지 전송과 탭 이동 후 상태 유지 |
+| 실제 백엔드 연동 | 예정 | 인증, 요청 이력, 전문가 매칭, 실시간 채팅, 푸시 알림 |
+
+현재 앱은 **사용자 요청 시작 → AI 분석 → 요청서 검토 → 전문가 비교 → 상담 준비 → 1:1 채팅**까지
+전체 핵심 플로우를 실행할 수 있습니다. 전문가 응답과 채팅은 로컬 Mock 데이터 및
+`RequestContext` 상태를 사용하며, 서버 저장과 실시간 통신은 다음 단계입니다.
+
+## 🌿 개발 워크플로우
+
+이 프로젝트는 안정적인 `main`과 짧게 유지하는 Topic 브랜치를 중심으로 한 **GitHub Flow**를
+사용합니다. Expo 모바일 배포 버전은 `main`의 Git 태그로 관리하고, 긴급 배포 수정에만
+`hotfix/*` 브랜치를 사용합니다.
+
+- 작업 전 GitHub Issue 생성
+- `main`에서 `feature/<issue>-<slug>`, `fix/<issue>-<slug>` 등 목적별 브랜치 생성
+- Conventional Commit 형식으로 커밋하고 작업 중에도 지속적으로 push
+- Draft PR에서 리뷰와 `npm run lint`, `npx tsc --noEmit` 검증
+- 검증된 변경만 `main`에 Squash merge하고 배포 시 `vX.Y.Z` 태그 생성
+
+세부 규칙과 명령어는 [Gochida 브랜치 전략](docs/BRANCH_STRATEGY.md)을 참고하세요. 전략은
+[Git 브랜치 전략 (feat. Git Flow, Github Flow)](https://hudi.blog/git-branch-strategy/)의
+GitHub Flow 원칙을 현재 프로젝트 운영 방식에 맞게 적용했습니다.
+
+---
+
 ## 📖 목차
 
-1. [프로젝트 목적 및 배경](#-프로젝트-목적-및-배경)
-2. [AX/DX 전략](#-axdx-전략)
-3. [핵심 기능 상세](#-핵심-기능-상세)
-4. [화면별 상세 플로우](#-화면별-상세-플로우)
-5. [아키텍처 설계](#-아키텍처-설계)
-6. [AI 프롬프트 엔지니어링](#-ai-프롬프트-엔지니어링)
-7. [디자인 시스템](#-디자인-시스템)
-8. [컴포넌트 라이브러리](#-컴포넌트-라이브러리)
-9. [데이터 모델 및 타입 시스템](#-데이터-모델-및-타입-시스템)
-10. [프로젝트 구조](#-프로젝트-디렉토리-구조)
-11. [기술 스택](#-기술-스택)
-12. [시작하기](#-시작하기-getting-started)
-13. [Expo 앱 설정](#-expo-앱-설정-appjson)
-14. [참고 시세 데이터](#-참고-시세-데이터)
-15. [지표 및 로깅 전략](#-지표-및-로깅-전략)
-16. [보안 및 주의사항](#-보안-및-주의사항)
-17. [향후 개선 방향](#-향후-개선-방향-roadmap)
+1. [현재 구현 상태](#-현재-구현-상태)
+2. [개발 워크플로우](#-개발-워크플로우)
+3. [프로젝트 목적 및 배경](#-프로젝트-목적-및-배경)
+4. [AX/DX 전략](#-axdx-전략)
+5. [핵심 기능 상세](#-핵심-기능-상세)
+6. [화면별 상세 플로우](#-화면별-상세-플로우)
+7. [아키텍처 설계](#-아키텍처-설계)
+8. [AI 프롬프트 엔지니어링](#-ai-프롬프트-엔지니어링)
+9. [디자인 시스템](#-디자인-시스템)
+10. [컴포넌트 라이브러리](#-컴포넌트-라이브러리)
+11. [데이터 모델 및 타입 시스템](#-데이터-모델-및-타입-시스템)
+12. [프로젝트 구조](#-프로젝트-디렉토리-구조)
+13. [기술 스택](#-기술-스택)
+14. [시작하기](#-시작하기-getting-started)
+15. [Expo 앱 설정](#-expo-앱-설정-appjson)
+16. [참고 시세 데이터](#-참고-시세-데이터)
+17. [지표 및 로깅 전략](#-지표-및-로깅-전략)
+18. [보안 및 주의사항](#-보안-및-주의사항)
+19. [향후 개선 방향](#-향후-개선-방향-roadmap)
 
 ---
 
@@ -71,15 +106,27 @@
 
 ## ✨ 핵심 기능 상세
 
+### 0. 메인 대시보드 — `index.tsx`
+
+- **Hero CTA 배너**: "사진 한 장이면 충분해요" 메시지와 함께 매력적인 그라데이션 배너 및 중앙 집중형 FAB(Floating Action Button)을 통한 사진 업로드 유도
+- **최근 요청 내역**: 진행 중이거나 완료된 내 요청 건의 응답 횟수 및 상태를 한눈에 볼 수 있는 요약 카드 제공
+- **AI 요청서 미리보기**: 베란다 방충망 예시를 통해 앱의 핵심 기능인 '사진 기반 AI 분석'을 직관적으로 안내
+- **참고 시공 단가**: 자주 찾는 7가지 시공 영역(수전, 실리콘, 방충망 등)의 대략적인 시세를 가로 스크롤 형태의 카드로 제공하여 기준점 제시
+- **전문가 응답 비교 예시**: 작업 방식, 방문 여부 등 동일한 기준으로 여러 전문가를 비교할 수 있음을 보여주는 인터랙티브 카드 제공
+- **안심 선택 기준 가이드**: 작업 전후 사진 기록, 사후 관리 등 프리미엄 보증에 대한 신뢰감을 주는 안내 가이드 포함
+
+---
+
 ### 1. 간편한 문제 접수 (사진 기반) — `upload.tsx`
 
 #### 이미지 업로드 시스템
-- **최대 3장 다각도 사진 첨부**: `expo-image-picker`를 활용하여 갤러리에서 이미지를 선택합니다.
-- **Base64 인코딩 동시 수행**: 사진 선택 시 `base64: true` 옵션으로 URI와 Base64 데이터를 동시에 획득하여, 별도의 인코딩 단계 없이 즉시 AI API에 전달 가능합니다.
-- **다중 선택 지원**: `allowsMultipleSelection: true`로 한 번에 여러 장을 선택할 수 있으며, 남은 슬롯 수만큼만 선택을 허용합니다 (`selectionLimit: 3 - imageUris.length`).
-- **이미지 품질 최적화**: `quality: 0.7`로 압축하여 API 전송 용량을 줄이면서도 분석에 충분한 화질을 유지합니다.
-- **개별 삭제**: 각 썸네일(100×100px, borderRadius 14px)의 우상단에 반투명 검정 원형 버튼(×)으로 개별 삭제가 가능합니다.
-- **권한 관리**: 갤러리 접근 권한을 사전에 요청하며, 거부 시 안내 Alert를 표시합니다.
+- **최대 3장 다각도 사진 첨부**: `useRequestFlow`의 `addPhotos()` 함수를 통해 카메라 직접 촬영 또는 갤러리 선택을 ActionSheet로 제공합니다.
+- **Base64 인코딩 동시 수행**: 사진 선택/촬영 시 `base64: true` 옵션으로 URI와 Base64 데이터를 동시에 획득하여, 별도의 인코딩 단계 없이 즉시 AI API에 전달 가능합니다.
+- **페어 동기화 보장**: `imageUris`와 `imageBase64s`가 항상 동일한 길이를 유지하도록 base64가 유효한 asset만 쌍으로 추가됩니다.
+- **다중 선택 지원 (갤러리)**: `allowsMultipleSelection: true`로 한 번에 여러 장을 선택할 수 있으며, 남은 슬롯 수만큼만 선택을 허용합니다 (`selectionLimit: remainingSlots`).
+- **이미지 품질 최적화**: 카메라는 `quality: 0.6`, 갤러리는 `quality: 0.7`로 압축하여 API 전송 용량을 줄이면서도 분석에 충분한 화질을 유지합니다.
+- **개별 삭제**: 각 썸네일의 우상단 × 버튼으로 개별 삭제가 가능하며, `imageUris`/`imageBase64s` 두 배열을 동시에 인덱스 기준으로 필터링합니다.
+- **권한 관리**: 카메라/갤러리 접근 권한을 사전에 요청하며, 거부 시 안내 Alert를 표시합니다.
 
 #### 위치 선택 (Chip)
 사전 정의된 7가지 위치 옵션을 `Chip` 컴포넌트로 제공합니다:
@@ -94,7 +141,7 @@
 ```
 
 #### 진행 상태 및 유효성 검증
-- `StepIndicator` 컴포넌트가 현재 단계(1/2)를 프로그레스 바로 시각화합니다.
+- `StepIndicator` (upload.tsx 인라인 컴포넌트)가 현재 단계(1/2)를 타이틀 + 카운트 형태로 시각화합니다.
 - 3가지 항목(사진, 위치, 증상) 중 미완료 항목 수를 하단 헬퍼 텍스트로 안내합니다: `"2개 항목을 완료하면 분석을 시작할 수 있어요"`.
 - 모든 항목이 완료되어야 "AI 분석 시작" 버튼이 활성화됩니다 (`disabled={!canProceed}`).
 
@@ -216,35 +263,34 @@
 #### 3-3. 성공 상태
 
 ```
-┌──────────────────────────────────────┐
-│  AI 분석 완료                         │
-│  방충망 망 손상 또는 프레임 변형 의심    │
-│  [방충망/창호] [방문 확인 필요] [보통]   │
-│                                      │
-│  ── 확인된 근거 ─────────────────     │
-│  • 망 일부에 찢어짐...                │
-│  • 프레임 모서리 정렬이...             │
-│                                      │
-│  ── 추가 확인이 필요한 부분 ────────   │
-│  • 프레임 내부 휘어짐 여부는...        │
-│                                      │
-│  ── 추천 작업 방향 ─────────────      │
-│  망 부분 교체 또는 프레임 포함 부분 교체 │
-│  예상 비용 감각    소규모 작업 가능성    │
-│                                      │
-│  사진 기반 1차 분석 결과이며...         │
-│ ┌────────────────────────────────┐   │
-│ │       요청서 확인하기            │   │
-│ └────────────────────────────────┘   │
-└──────────────────────────────────────┘
+┌──────────────────────────────────────────────┐
+│ ⚡ 예상 시공 비용                             │
+│  소규모 작업 가능성 (부품비 제외 기준)           │
+│ ──────────────────────────────────────────── │
+│  방충망 망 손상 또는 프레임 변형 의심           │
+│  [방충망/창호]  [방문 확인 필요]  [신뢰도: 보통]│
+│                                              │
+│  ┌─── 추천 조치 ──────────────────────────┐  │
+│  │ 망 부분 교체 또는 프레임 포함 부분 교체 │  │
+│  └────────────────────────────────────────┘  │
+│  ┌─── AI 발견 사항 ───────────────────────┐  │
+│  │ • 망 일부에 찢어짐 또는 늘어짐 발견     │  │
+│  └────────────────────────────────────────┘  │
+│  ┌─── 추가 확인 필요 (경고) ──────────────┐  │
+│  │ • 프레임 내부 휘어짐 여부 확인 필요      │  │
+│  └────────────────────────────────────────┘  │
+│                                              │
+│  사진 기반 1차 분석 결과이며...              │
+│ ┌──────────────────────────────────────────┐ │
+│ │          이대로 요청서 확인하기            │ │
+│ └──────────────────────────────────────────┘ │
+└──────────────────────────────────────────────┘
 ```
 
-- **Eyebrow 텍스트**: "AI 분석 완료"를 Primary 색상(#3D5AFE)으로 표시
-- **Badge Row**: 공종(`primary`), 방문필요 여부(`warning`), 신뢰도(`neutral`) 최대 3개 Badge
-- **Section 구분**: 점선 상단 border로 구분된 정보 섹션
-- **Bullet Line**: 확인된 근거는 검은 점, 불확실 항목은 회색(muted) 점으로 차별화
-- **Key-Value Row**: 예상 비용 감각을 라벨/값 쌍으로 표시
-- **면책문구**: 중앙 정렬로 "사진 기반 1차 분석 결과이며..."
+- **Premium Brand Cost Card**: 화면 최상단에 다크 네이비 테마(`blackMuted`)와 오렌지 번개 아이콘(`accent`), `body` 폰트로 표현된 예상 비용 감각 영역이 배치됩니다.
+- **Header Area**: 분석된 문제 후보명(`problemCandidate`)과 공종(`primary`), 방문 여부(`warning`), 위험도(`danger`)를 나타내는 둥근 모서리 배지(`Badge`)가 한 행에 렌더링됩니다.
+- **추천 조치 / AI 발견 사항 / 추가 확인 필요 카드**: 각각 개별적인 흰색 카드(`Card`)에 담겨 섀도우가 적용되어 있으며, 테마 토큰(`theme.borderRadius.l`, `theme.spacing.l`)을 바탕으로 정밀한 레이아웃을 제공합니다.
+- **면책 문구 및 CTA**: 하단에 회색 톤(`textTertiary`)으로 면책 문구가 작게 표시되며, 고정 하단에 완전 둥근 캡슐형(`theme.borderRadius.pill`) CTA 버튼인 "이대로 요청서 확인하기"가 배치됩니다.
 
 ---
 
@@ -285,30 +331,34 @@ AI의 `requestDraft.structured` 데이터를 기반으로 **3개 행의 Key-Valu
 전문가 카드에는 다음 정보가 구조화되어 표시됩니다:
 
 ```
-┌────────────────────────────────────────┐
-│  김반장 홈케어           [안심 보증서]   │
-│  ★ 4.8 · 부분 교체                     │
-│                                        │
-│  비용 감각     방문                      │
-│  소규모 작업   사진으로 가능             │
-│  ──────────────────────────────────    │
-│  "사진상 망만 찢어진 것으로 보여          │
-│   현장에서 바로 부분 교체 가능합니다."    │
-│                          상세 보기 →     │
-└────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────┐
+│ (👤) 김반장 홈케어                          [🛡️ 안심 보증서] │
+│                                                          │
+│  "사진상 망만 찢어진 것으로 보여                          │
+│   현장에서 바로 부분 교체 가능합니다."                      │
+│                                                          │
+│  ┌─── 작업 조건 안내 ──────────────────────────────────┐  │
+│  │ 작업 방식: 부분 교체                                │  │
+│  │ 비용 감각: 소규모 작업                              │  │
+│  │ 방문 여부: 사진 기반 확인 가능                      │  │
+│  │ 가능 여부: 🟢 작업 가능                              │  │
+│  └─────────────────────────────────────────────────────┘  │
+│                                                          │
+│ ┌──────────────────────────────────────────────────────┐ │
+│ │ 상세 조건 보기                                     (>) │ │
+│ └──────────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────┘
 ```
 
-**카드에 표시되는 정보:**
+**카드에 표시되는 정보 및 디자인:**
 
-| 항목 | 소스 필드 | 설명 |
-|---|---|---|
-| 전문가 이름 | `expertName` | 상호명 |
-| 별점 | `rating` | 5점 만점 |
-| 작업 방식 | `workType` | 부분 교체 / 전체 교체 / 추가 점검 |
-| 보증서 | `warranty.type` | 안심 보증서(success) / 작업 확인서(success) / 없음 |
-| 비용 감각 | `costLevel` | 소규모 / 중간 수준 / 현장 확인 후 확정 |
-| 방문 여부 | `visitRequired` | 현장 확인 필수 / 사진으로 가능 |
-| 코멘트 | `comment` | 전문가 소견 (최대 2줄, `numberOfLines={2}`) |
+| 항목 | 소스 필드 | 설명 | 디자인 구현 |
+|---|---|---|---|
+| **전문가 이름** | `expertName` | 상호명 | 왼쪽 프로필 아바타(`account` 아이콘)와 함께 `h2` 굵은 텍스트로 표시 |
+| **보증 배지** | `warranty.type` | 보증서 유형 | `WarrantyBadge` 컴포넌트로 안심 보증서(초록), 작업 확인서(블랙), 없음(그레이) 분기 처리 |
+| **의견 코멘트** | `comment` | 전문가 소견 | `italic` 폰트와 왼쪽 보더(`borderLeftColor: theme.colors.surfaceSoft`)로 인용구처럼 표현 (최대 3줄) |
+| **정보 테이블** | `infoTable` | 시공 세부 조건 | `surfaceSoft` 배경의 둥근 박스 안에 테두리가 있는 표 형태로 구조화 |
+| **상세보기 푸터** | `cardFooter` | 상세 페이지 링크 | 블랙 배경(`theme.colors.black`)과 라운드 모서리를 활용한 슬릭한 캡슐 모양 버튼 |
 
 #### 네비게이션 특이사항
 - `expert-responses` 화면에서 뒤로가기 버튼이 제거되어 있습니다 (`headerLeft: () => null`). 요청 전송 후 이전 단계로의 실수 복귀를 방지합니다.
@@ -322,21 +372,48 @@ AI의 `requestDraft.structured` 데이터를 기반으로 **3개 행의 Key-Valu
 #### 로딩 → 에러 → 데이터 표시 (3단 상태 관리)
 - `useEffect` 내에서 `cancelled` 플래그를 활용한 **클린업 패턴**으로 컴포넌트 언마운트 시 상태 업데이트를 방지합니다.
 
-#### 상세 정보 테이블
+#### 상세 정보 및 사후관리 구성
 
-| 항목 | 표시 내용 |
-|---|---|
-| 가능 여부 | `가능` (초록) / `불가` (빨강) / `현장 확인 필요` (주황) — `getAvailableColor()` 유틸리티 함수로 색상 결정 |
-| 사전 방문 | 방문 확인 필요 / 방문 없이 바로 시공 |
-| 작업 방식 | 부분 교체 / 전체 교체 / 추가 점검 |
-| 예상 비용 | 소규모 작업 / 중간 수준 / 현장 확인 후 확정 |
-| 가능 일정 | 내일 오전 / 모레 오후 / 이번 주 주말 등 |
-
-- **상담하기 CTA**: "이 전문가와 상담하기" 버튼은 현재 MVP 범위 밖으로, Alert로 안내합니다.
+1. **상세 정보 테이블**
+   - **작업 가능 여부**: `작업 가능`(초록) / `추가 확인 필요`(주황) / `작업 불가`(빨강) 표시
+   - **작업 방식, 예상 비용, 방문 필요 여부**: 전문가 의견 카드와 함께 정밀한 라인 테이블 구조로 표시
+2. **사후관리 조건 카드 (Warranty Card)**
+   - **보증서 배지**: `LargeWarrantyBadge`가 제공 여부(안심 보증서/작업 확인서/없음)를 큼직하게 표시
+   - **사후관리 항목**: 포함된 서비스 목록(`includedCare`)을 체크 아이콘과 함께 리스트 형태로 렌더링
+   - **안내 문구**: 하단에 법적 책임 면책 문구를 둥근 안내 박스(`legalNoticeBox`)에 담아 제공
+3. **상담/의뢰하기 CTA**
+   - 하단 플로팅 푸터(`floatingFooter`)에 위치하며, 약간의 투명도가 있는 배경 위로 섀도우가 적용된 CTA 버튼이 제공됩니다. 탭 시 상담 준비 화면(`/consultation/[expertId]`)으로 이동합니다.
 
 ---
 
-### 7. Mock / 데모 환경 지원
+### 7. 상담 준비 화면 — `consultation/[expertId].tsx`
+
+전문가와 실제 채팅을 시작하기 전, 양측의 정보를 점검하고 신뢰를 형성하는 허브 화면입니다.
+
+#### 구성 요소
+1. **전문가 요약 카드**: 상호명, 평점, 그리고 안심 보증서/작업 확인서 발급 가능 여부를 명확한 배지로 표시합니다.
+2. **요청서 요약**: 전문가에게 전달될 AI 분석 기반의 요약 정보(위치, 작업, 공종)를 다시 한번 확인합니다.
+3. **상담 전 체크리스트**: `CONSULTATION_CHECKLIST` 상수를 통해 "현장 방문비", "추가금 발생 조건" 등 사전에 물어보면 좋은 팁을 제공합니다.
+4. **첫 메시지 미리보기**: 사용자가 직접 타이핑할 필요 없이, AI 분석 결과와 선택 항목을 바탕으로 자동 생성된 첫 인사말(`buildConsultationPreviewMessage`)을 시각적으로 보여줍니다.
+5. **상담 시작 액션**: 하단 `ProcessBottomNav`의 버튼을 누르면 전역 `RequestContext`에 상담방(Room) 데이터를 생성(`startConsultation`)하고, 채팅 탭(`/chats`)으로 이동합니다.
+
+---
+
+### 8. 1:1 채팅 화면 — `chat/[id].tsx`
+
+전문가와의 실시간 커뮤니케이션(Mock)을 담당하는 인터페이스입니다.
+
+#### 주요 기능
+- **통합 데이터 소스**: `RequestContext`에 생성된 동적 상담방(`consultations`)이 있으면 그 데이터를 사용하고, 없으면 정적 `MOCK_CHATS` 데이터를 Fallback으로 사용하여 탭 이동 후에도 대화 내역이 유지됩니다.
+- **채팅 UI/UX**:
+  - 사용자(나)의 메시지는 우측(Primary 컬러), 전문가 메시지는 좌측(Surface 컬러)에 배치됩니다.
+  - 전문가 메시지 연속 수신 시, 프로필 아바타는 마지막 메시지(가장 아래)에만 표시되어 시각적 일관성을 높입니다.
+  - `KeyboardAvoidingView`와 하단 안전 영역(`useSafeAreaInsets`)을 고려한 인풋 바 디자인을 적용했습니다.
+- **실시간 상호작용**: 메시지 전송 시 로컬 상태 또는 전역 Context(`appendConsultationMessage`)에 메시지가 즉시 추가되며, 100ms 지연 후 `ScrollView`가 자동으로 최하단으로 스크롤(`scrollToEnd`)됩니다.
+
+---
+
+### 9. Mock / 데모 환경 지원
 
 #### Fallback 아키텍처
 
@@ -360,18 +437,28 @@ analyzeImage() 호출
 ## 📱 화면별 상세 플로우
 
 ```
-[홈] index.tsx
-  │ SafeAreaView 래핑
-  │ "AI 생활시공 어시스턴트" eyebrow 텍스트
-  │ "고치다" 로고 (38px, weight 800)
-  │ 3단계 가이드 (번호 원형 아이콘 + 제목 + 설명):
-  │   ① 문제 사진 찍기 — "거실, 욕실, 어디든 한 장이면 OK"
-  │   ② AI가 진단 — "공종 분류와 예상 비용까지 자동"
-  │   ③ 전문가 응답 비교 — "검증된 시공자 견적을 한 번에"
-  │ "사진으로 시작하기" CTA 버튼
-  │ "30초면 충분해요" 하단 안내
+[Custom Tab Bar] _layout.tsx (Tabs)
+  │ BlurView 기반의 반투명 플로팅 탭 바
+  │ 4개의 탭 (홈, 요청, 채팅, 내 정보) 구성
+  │ 중앙에 위치한 촬영용 둥근 Floating Action Button (FAB)
   │
-  ↓ 버튼 탭 (clearRequest() 호출 → 상태 초기화 후 이동)
+  ├─ [홈] index.tsx (대시보드 형태의 고도화된 홈 화면)
+  │   │ 상단 Hero Banner: "사진 한 장이면 충분해요" 안내 및 촬영 CTA
+  │   │ 최근 요청 내역 (진행 상태 요약 카드)
+  │   │ AI 요청서 미리보기 (베란다 방충망 예시)
+  │   │ 참고 시공 단가 (가로 스크롤 카드)
+  │   │ 전문가 응답 비교 예시 및 안심 선택(작업 확인서/보증서) 가이드
+  │
+  ├─ [요청] history.tsx
+  │   │ 내 요청 상태 추적 (진행 중 / 완료)
+  │
+  ├─ [채팅] chats.tsx
+  │   │ 전문가와의 상담/채팅 목록 (Mock 데이터 표시)
+  │
+  └─ [내 정보] profile.tsx
+      │ 앱 정보, 데모 안내, 자주 묻는 질문 등 메뉴 제공
+
+  ↓ 중앙 FAB 카메라 버튼 또는 "사진으로 시작" 탭 (상태 초기화 후 이동)
   │
 [업로드] upload.tsx
   │ StepIndicator: "요청서 작성" (1/2)
@@ -386,9 +473,15 @@ analyzeImage() 호출
   │ useEffect에서 자동으로 submitAnalysis() 호출
   │ (analysisResult 없고, isLoading 아니고, error 없을 때만)
   │
-  ├─ [로딩] Skeleton 3줄 + 참고 시세 카드
-  ├─ [에러/REJECTED] 에러 원 + 사유 + 재시도/재업로드/직접작성 버튼
-  └─ [성공] 분석 결과 리포트 (Badge + Section + BulletLine + KV Row)
+  ├─ [로딩] Skeleton 3줄 + 인라인 참고 시세 카드 (공종별 가격, 변동 요인, 비교 기준)
+  ├─ [에러/REJECTED] 에러 원 + 사유 + 재시도/재업로드/직접작성 버튼 (StatusScreen 컴포넌트)
+  └─ [성공] 고도화된 AI 분석 결과 리포트
+       │ 최상단 프리미엄 디자인의 예상 비용 감각 카드 (Premium Cost Card)
+       │ 문제 후보 타이틀 및 상태 배지(공종, 방문 필요, 신뢰도, 위험도)
+       │ 전문가에게 전달할 요청 방향 (추천 조치)
+       │ 사진에서 확인한 내용 (체크 리스트)
+       │ 추가 확인이 필요한 내용 (경고 UI 리스트)
+       │ 직접 확인 가이드 및 "직접 시도하지 마세요" (고위험 차단) 경고 박스
        │
        ↓ "요청서 확인하기" 버튼
        │
@@ -408,7 +501,26 @@ analyzeImage() 호출
   │
 [전문가 상세] expert/[id].tsx
   │ 전문가 소견 + 5개 상세 행 (가능여부/방문/작업/비용/일정)
-  │ "이 전문가와 상담하기" 버튼 (MVP 범위 외 Alert)
+  │ "이 전문가와 상담하기" 버튼
+  │
+  ↓ 탭 → router.push(`/consultation/${expert.id}`)
+  │
+[상담 준비] consultation/[expertId].tsx
+  │ 전문가 요약 카드 (보증서 배지)
+  │ 전문가가 받는 요청서 요약
+  │ 상담 전 체크리스트
+  │ 첫 메시지 미리보기 (AI 자동 생성)
+  │
+  ↓ "상담 시작하기" 버튼 (startConsultation 호출 후 /chats 이동)
+  │
+[채팅 탭] (tabs)/chats.tsx
+  │ 신규 상담방 상단 노출
+  │
+  ↓ 방 입장 → router.push(`/chat/${roomId}`)
+  │
+[1:1 채팅] chat/[id].tsx
+  │ 전역 상태(Context) 기반 실시간 채팅 UI
+  │ 말풍선, 타임스탬프, 자동 스크롤
 ```
 
 ---
@@ -435,19 +547,27 @@ analyzeImage() 호출
 │              State Layer │                                   │
 │              ┌──────┴──────────────┐                         │
 │              │ RequestContext.tsx   │                         │
-│              │ ┌─────────────────┐ │                         │
-│              │ │ imageUris       │ │                         │
-│              │ │ imageBase64s    │ │                         │
-│              │ │ location        │ │                         │
-│              │ │ symptom         │ │                         │
-│              │ │ analysisResult  │ │                         │
-│              │ │ draftText       │ │                         │
-│              │ │ isLoading       │ │                         │
-│              │ │ error           │ │                         │
-│              │ ├─────────────────┤ │                         │
-│              │ │ submitAnalysis()│ │ ← State + Service 연결  │
-│              │ │ clearRequest()  │ │                         │
-│              │ └─────────────────┘ │                         │
+│              │ ┌─────────────────────┐ │                       │
+│              │ │ imageUris           │ │                       │
+│              │ │ imageBase64s        │ │                       │
+│              │ │ location            │ │                       │
+│              │ │ symptom             │ │                       │
+│              │ │ aiDraft             │ │                       │
+│              │ │ selectedExpertId    │ │                       │
+│              │ │ analysisResult      │ │                       │
+│              │ │ isLoading           │ │                       │
+│              │ │ error               │ │                       │
+│              │ ├─────────────────────┤ │                       │
+│              │ │ setImageUris()      │ │ ← State + Service 연결│
+│              │ │ setImageBase64s()   │ │                       │
+│              │ │ setLocation()       │ │                       │
+│              │ │ setSymptom()        │ │                       │
+│              │ │ setAiDraft()        │ │                       │
+│              │ │ setSelectedExpertId()│ │                      │
+│              │ │ setAnalysisResult() │ │                       │
+│              │ │ submitAnalysis()    │ │                       │
+│              │ │ clearRequest()      │ │                       │
+│              │ └─────────────────────┘ │                       │
 │              └─────────┬───────────┘                         │
 │                        │                                     │
 ├────────────────────────┼─────────────────────────────────────┤
@@ -512,14 +632,16 @@ analysis.tsx                  │                          │                  
 
 | 레이어 | 파일 | 책임 | 상태 보유 | 외부 의존성 |
 |---|---|---|---|---|
-| **View** | `index.tsx`, `upload.tsx`, `analysis.tsx`, `request-review.tsx`, `expert-responses.tsx`, `expert/[id].tsx` | UI 렌더링, 사용자 인터랙션 처리, 네비게이션 | 지역 UI 상태만 | `useRequest()`, `expo-router` |
-| **State** | `RequestContext.tsx` | 전역 상태 관리, 서비스 호출 위임, 상태 전환(로딩/에러/완료) | 8개 전역 상태 + 2개 액션 | `analyzeImage()` |
-| **Service** | `aiService.ts`, `expertService.ts` | AI API 통신, 프롬프트 생성, 타임아웃·에러 처리, Mock 전환 | 없음 (Stateless, 순수 함수) | `@google/generative-ai`, Mock 데이터 |
-| **Data** | `mockData.ts`, `repairPriceGuides.ts` | 정적 데이터 소스 | 없음 (정적 상수) | 없음 |
-| **Theme** | `theme/index.ts` | 디자인 토큰 (색상, 타이포, 간격, radius) | 없음 (`as const`) | 없음 |
-| **Types** | `types/index.ts` | 공유 TypeScript 인터페이스 | 없음 | 없음 |
-| **Utils** | `utils/expertDisplay.ts` | 표현 로직 유틸리티 | 없음 | `theme` |
-| **Layout** | `_layout.tsx` | Stack 네비게이터 설정, RequestProvider 주입, 화면별 헤더 옵션 | 없음 | `expo-router`, `RequestContext` |
+| **View (Screens)** | `src/app/(tabs)/*` (index, history, chats, profile), `src/app/upload.tsx`, `src/app/analysis.tsx`, `src/app/request-review.tsx`, `src/app/expert-responses.tsx`, `src/app/expert/[id].tsx` | UI 렌더링 및 네비게이션 제어 | 없음 (비즈니스 로직은 Custom Hook에 위임) | `useRequestFlow()`, `useRequest()`, `expo-router` |
+| **Hooks** | `src/hooks/useRequestFlow.ts` | 사진 촬영/앨범 선택, 햅틱(Haptics) 피드백 등 화면 비즈니스 로직 격리 | 지역 UI 보조 상태 | `ImagePicker`, `Haptics` |
+| **State** | `src/context/RequestContext.tsx` | 전역 상태 관리 (요청 상태 흐름, 로딩, 에러 핸들링) | 9개 전역 상태 + 9개 액션 | `analyzeImage()` |
+| **Components** | `src/components/` 산하 (Badge, Button, Card, Chip, Skeleton 등) | 재사용 가능한 아토믹 디자인 단위 UI 컴포넌트 | 자체 스타일 및 단순 프롭스 | `src/theme/` 디자인 토큰 |
+| **Service** | `src/services/aiService.ts`, `src/services/expertService.ts` | AI API 통신, 프롬프트 생성, Mock API 응답 시뮬레이션 | 없음 (Stateless 순수 함수) | `@google/generative-ai` |
+| **Data** | `src/data/mockData.ts`, `src/data/repairPriceGuides.ts` | 정적 상수 데이터 및 시세 휴리스틱 데이터 제공 | 없음 (정적 상수) | 없음 |
+| **Theme** | `src/theme/index.ts` | 일관된 디자인 사양(Colors, Shadows, Radius 등) 관리 | 없음 (`as const`) | 없음 |
+| **Types** | `src/types/index.ts` | 공유 TypeScript 모델 및 타입 정의 | 없음 | 없음 |
+| **Utils** | `src/utils/expertDisplay.ts` | 상태값 조건부 색상 매핑 등 유틸리티 함수 | 없음 | `theme` |
+| **Layout** | `src/app/_layout.tsx`, `src/app/(tabs)/_layout.tsx` | 전체 내비게이션 Stack 및 Tab 구조화, RequestProvider 주입 | 없음 | `expo-router` |
 
 ---
 
@@ -587,49 +709,53 @@ const result = await Promise.race([
 
 ## 🎨 디자인 시스템
 
-### UI/UX 디자인 철학 (Clean UI)
+### UI/UX 디자인 철학 (Premium Clean UI)
 
 | 원칙 | 설명 | 구현 방식 |
 |---|---|---|
-| **Minimal & Professional** | 토스(Toss) 스타일의 현대적 유틸리티 앱 UI | 여백 중심 레이아웃, 비장식적 컴포넌트 |
-| **낮은 인지 부하** | 복잡한 입력 폼 배제 | Chip 선택형 UI, 최소 텍스트 입력 |
-| **상태 기반 피드백** | 모든 비동기 상태에 맞는 전용 UI | 로딩(Skeleton), 에러(ErrorMark), 성공(Badge) |
-| **일관된 토큰 시스템** | 모든 시각 요소가 단일 출처에서 관리 | `theme/index.ts`의 Design Tokens |
-| **그림자 없는 플랫 디자인** | 깔끔한 시각적 계층 구조 | `shadows.soft`가 모두 0/transparent |
+| **Minimal & Professional** | 토스(Toss) 및 애플(Apple) 스타일의 감각적인 유틸리티 앱 UI | 여백 중심 레이아웃, 정교한 타이포그래피, 절제된 레이아웃 |
+| **낮은 인지 부하** | 복잡한 입력 양식을 배제하고 행동 유도 | Chip 토글형 UI, 라인 입력폼 및 직관적인 CTA 버튼 배치 |
+| **상태 기반 피드백** | 모든 비동기 처리 및 데이터 상태에 대응 | 로딩(Skeleton, Animated Progress), 에러(Error/Rejected View), 성공(Badge, Card 리포트) |
+| **일관된 토큰 시스템** | 모든 시각적 계층이 정해진 테마 토큰을 엄격하게 준수 | `src/theme/index.ts`의 타이포그래피, Spacing, Radius, Shadow 토큰 참조 |
+| **계층감을 주는 섀도우** | 섀도우와 레이어링을 활용하여 플로팅 및 입체감 표현 | `theme.shadows.soft` 및 `theme.shadows.medium` 적용 |
 
 ### 색상 팔레트 (theme.colors)
 
 | 토큰 | Hex 값 | 용도 | 사용 위치 |
 |---|---|---|---|
-| `primary` | `#3D5AFE` | 메인 강조, CTA 텍스트 | Eyebrow, Badge(primary), 시세 카드 가격 |
-| `primaryLight` | `#EEF1FF` | Primary 배경 | Badge(primary) 배경 |
-| `primaryDark` | `#2D44C6` | Primary 다크 변형 | 예약됨 |
-| `background` | `#FFFFFF` | 전체 화면 배경 | 모든 Screen container |
-| `surface` | `#FFFFFF` | 카드 표면 | Card(outlined), 상세 테이블 |
-| `surfaceMuted` | `#F7F8FA` | 비활성/입력 배경 | Chip(idle), TextInput, 사진 추가 타일 |
-| `textPrimary` | `#0F1115` | 주요 텍스트 + Button(primary) 배경 | 제목, 본문, CTA 버튼 배경색 |
-| `textSecondary` | `#5B6470` | 보조 텍스트 | 서브타이틀, 메타 정보 |
-| `textTertiary` | `#98A0AC` | 힌트, 면책문구, 비활성 | placeholder, disclaimer, 카운트 텍스트 |
-| `border` | `#ECEEF1` | 카드 테두리 | Card borderColor |
-| `borderStrong` | `#D9DCE2` | 강한 테두리 | Button(outline) borderColor |
-| `divider` | `#F1F2F5` | 구분선 | Section divider, KV Row 구분선, Skeleton 배경 |
-| `accent` | `#FFB38A` | 악센트 | 예약됨 |
-| `warning` / `warningLight` | `#B7791F` / `#FEF6E5` | 경고 | Badge(warning), 에러 원형 아이콘 |
-| `success` / `successLight` | `#0E8A5F` / `#E6F7EF` | 성공 | Badge(success), 전문가 가능 상태 |
-| `danger` / `dangerLight` | `#D24A48` / `#FCEBEA` | 위험 | Badge(danger), 전문가 불가 상태 |
+| `primary` | `#5B6CFF` | 메인 브랜드 컬러 (Primary Blue) | 주요 CTA 버튼, 활성화된 Chip, 포인트 하이라이트 |
+| `primaryLight` | `#EEF0FF` | Primary 연한 배경 | Badge(primary) 배경, 아이콘 배경 |
+| `primaryDark` | `#4654D9` | Primary 다크 톤 변형 | 버튼 활성화 피드백 |
+| `background` | `#F5F5F7` | 전체 화면 배경 (Cool Gray) | 모든 화면의 배경색 |
+| `surface` | `#FFFFFF` | 일반 카드 및 컨텐츠 영역 표면 | Card(outlined), 내부 테이블 등 |
+| `surfaceMuted` | `#F9F9F9` | 비활성 또는 서브 카드 표면 | Card(muted), 입력창 배경 등 |
+| `surfaceSoft` | `#F0F0F3` | 칩 비선택 상태 배경 등 | Chip(idle), Button(secondary) |
+| `white` | `#FFFFFF` | 순수 흰색 | 텍스트, 버튼 라벨, 밝은 테마 배경 |
+| `black` | `#111111` | 리치 블랙 (Rich Black) | 주요 헤더 텍스트, 다크 테두리 등 |
+| `blackMuted` | `#1C1C1E` | 어두운 그레이 | 프리미엄 어두운 카드 배경 등 |
+| `textPrimary` | `#111111` | 주요 텍스트 색상 | 타이틀, 본문 주요 항목, 버튼 배경 |
+| `textSecondary` | `#6E6E73` | 보조 텍스트 색상 (Apple-esque) | 서브타이틀, 설명 텍스트, 메타 정보 |
+| `textTertiary` | `#A1A1A6` | 힌트 및 면책 문구 | placeholder, disclaimer |
+| `border` | `#E5E5EA` | 기본 테두리 | Card 테두리 |
+| `borderStrong` | `#D1D1D6` | 강한 테두리 | Button(outline) 테두리 |
+| `divider` | `#F0F0F3` | 구분선 및 Skeleton 배경 | Section 구분선 |
+| `accent` | `#FFB38A` | 악센트 컬러 (Accent Orange) | 오렌지 계열 포인트 및 번개 아이콘 등 |
+| `warning` / `warningLight` | `#F5A623` / `#FFF5E5` | 경고 (Orange) | Badge(warning), 에러 상태 |
+| `success` / `successLight` | `#34C759` / `#E8F8EE` | 성공 (Green) | Badge(success), 안심 보증서 |
+| `danger` / `dangerLight` | `#FF3B30` / `#FFEBEA` | 위험/불가 (Red) | Badge(danger), 불가 상태 |
 
 ### 타이포그래피 스케일 (theme.typography)
 
 | 토큰 | fontSize | fontWeight | lineHeight | letterSpacing | 용도 |
 |---|---|---|---|---|---|
-| `display` | 28px | 700 | 36px | -0.5 | 메인 타이틀 (`problemCandidate`, 전문가명) |
-| `h1` | 22px | 700 | 30px | -0.3 | 화면 대제목, 에러 상태 제목 |
-| `h2` | 18px | 700 | 26px | -0.2 | SectionHeader(md), 전문가명 |
-| `h3` | 16px | 600 | 24px | — | SectionHeader(sm), Button 텍스트, 추가입력 라벨 |
-| `body` | 15px | 400 | 22px | — | 본문 텍스트, 전문가 코멘트, KV 값 |
-| `bodyStrong` | 15px | 600 | 22px | — | KV 강조 값, 별점, 전문가 상세 값 |
-| `caption` | 13px | 500 | 18px | — | Chip 텍스트, 메타 정보, CTA 텍스트 |
-| `small` | 12px | 500 | 16px | — | Eyebrow, Badge, 면책문구, StepIndicator, 사진 카운트 |
+| `display` | 32px | 800 | 40px | -0.8 | 메인 타이틀, 대표 문제명 |
+| `h1` | 24px | 700 | 32px | -0.5 | 화면 대제목, 에러 상태 제목 |
+| `h2` | 20px | 700 | 28px | -0.4 | SectionHeader(md), 전문가명 |
+| `h3` | 16px | 700 | 24px | -0.2 | SectionHeader(sm), Button 텍스트, 추가입력 라벨 |
+| `body` | 15px | 400 | 22px | -0.1 | 본문 텍스트, 전문가 코멘트, KV 값 |
+| `bodyStrong` | 15px | 600 | 22px | -0.1 | KV 강조 값, 별점, 전문가 상세 값 |
+| `caption` | 13px | 500 | 18px | 0 | Chip 텍스트, 메타 정보, CTA 텍스트 |
+| `small` | 12px | 500 | 16px | 0 | Eyebrow, Badge, 면책문구, StepIndicator, 사진 카운트 |
 
 ### 간격 (theme.spacing)
 
@@ -638,19 +764,28 @@ const result = await Promise.race([
 | `xs` | 4px | 미세 간격 (카테고리-제목 사이 등) |
 | `s` | 8px | 요소 간 좁은 간격 (Badge 사이, Skeleton 행 간격) |
 | `m` | 12px | 기본 내부 여백, 구분선 상하 간격 |
-| `l` | 20px | 페이지 패딩, 카드 패딩, 섹션 상하 여백 |
-| `xl` | 28px | 큰 섹션 간격, 푸터 하단 여백 |
-| `xxl` | 44px | 최대 간격 (로딩 상단 여백, 스크롤 하단 여유) |
+| `l` | 16px | 중간 간격, 카드 패딩 |
+| `xl` | 24px | 페이지 전체 패딩, 큰 카드 패딩, 넓은 여백 |
+| `xxl` | 32px | 큰 섹션 간격, 넓은 레이아웃 분할 |
+| `xxxl` | 48px | 최대 간격 (화면 하단 여유, 긴 스크롤 여백) |
 
 ### 테두리 반경 (theme.borderRadius)
 
 | 토큰 | 값 | 용도 |
 |---|---|---|
-| `s` | 6px | Badge 모서리 |
-| `m` | 10px | Button(sm) 모서리 |
-| `l` | 14px | Card, Button(md), TextInput, 사진 타일 |
-| `xl` | 20px | 대형 컨테이너 (예약) |
-| `round` | 9999px | Chip (완전 둥근 모서리), 프로그레스 바 |
+| `s` | 8px | Badge 모서리 |
+| `m` | 12px | 보조 버튼(sm) 모서리 |
+| `l` | 16px | 기본 카드(Card), 버튼(md), 텍스트 입력창 |
+| `xl` | 24px | 큰 카드 모서리, 시각적으로 강조된 박스 |
+| `xxl` | 32px | 매우 큰 프리미엄 카드 모서리 (예: 분석 화면의 예상 시공가 안내 카드) |
+| `pill` | 9999px | Chip (완전 둥근 모서리), 햅틱 버튼, Badge(둥근형) |
+
+### 그림자 (theme.shadows)
+
+| 토큰 | 설정 값 | 용도 |
+|---|---|---|
+| `soft` | `shadowColor: '#000000'`, `offset: {0, 4}`, `opacity: 0.04`, `radius: 12`, `elevation: 2` | 플로팅 카드, 기본 칩 컴포넌트의 은은한 입체감 |
+| `medium` | `shadowColor: '#000000'`, `offset: {0, 8}`, `opacity: 0.08`, `radius: 24`, `elevation: 4` | 활성화된 메인 카드, 강조 영역의 깊이감 표현 |
 
 ---
 
@@ -672,13 +807,13 @@ interface BadgeProps {
 **Variant 매핑:**
 | variant | 배경색 | 텍스트색 | 사용 예 |
 |---|---|---|---|
-| `primary` | `primaryLight (#EEF1FF)` | `primary (#3D5AFE)` | 공종 분류 Badge |
-| `success` | `successLight (#E6F7EF)` | `success (#0E8A5F)` | 안심 보증서, 작업 확인서 |
-| `warning` | `warningLight (#FEF6E5)` | `warning (#B7791F)` | 방문 확인 필요 |
-| `danger` | `dangerLight (#FCEBEA)` | `danger (#D24A48)` | 위험도 높음 |
-| `neutral` | `surfaceMuted (#F7F8FA)` | `textSecondary (#5B6470)` | 신뢰도 표시 |
+| `primary` | `primaryLight (#EEF0FF)` | `primary (#5B6CFF)` | 공종 분류 Badge |
+| `success` | `successLight (#E8F8EE)` | `success (#34C759)` | 안심 보증서 상태 등 |
+| `warning` | `warningLight (#FFF5E5)` | `warning (#F5A623)` | 방문 확인 필요 등 |
+| `danger` | `dangerLight (#FFEBEA)` | `danger (#FF3B30)` | 위험도 높음 등 |
+| `neutral` | `surfaceMuted (#F9F9F9)` | `textSecondary (#6E6E73)` | 신뢰도 표시 등 |
 
-**스타일 특징:** paddingHorizontal 8px, paddingVertical 4px, borderRadius `s(6px)`, `alignSelf: 'flex-start'` (내용 크기에 맞게 축소)
+**스타일 특징:** paddingHorizontal 8px, paddingVertical 4px, borderRadius `s (8px)`, `alignSelf: 'flex-start'` (내용 크기에 맞게 축소)
 
 ---
 
@@ -700,16 +835,16 @@ interface ButtonProps extends TouchableOpacityProps {
 **Variant 매핑:**
 | variant | 배경색 | 텍스트색 | 테두리 | 용도 |
 |---|---|---|---|---|
-| `primary` | `textPrimary (#0F1115)` | `white (#FFFFFF)` | — | 메인 CTA (진한 검정 배경) |
-| `secondary` | `surfaceMuted (#F7F8FA)` | `textPrimary` | — | 보조 액션 |
-| `outline` | `surface (#FFFFFF)` | `textPrimary` | `borderStrong (#D9DCE2)` 1px | 재시도, 뒤로가기 |
+| `primary` | `primary (#5B6CFF)` | `white (#FFFFFF)` | — | 메인 CTA (브랜드 컬러 배경) |
+| `secondary` | `surfaceSoft (#F0F0F3)` | `textPrimary` | — | 보조 액션 |
+| `outline` | `white (#FFFFFF)` | `textPrimary` | `borderStrong (#D1D1D6)` 1.5px | 재시도, 뒤로가기 |
 | `ghost` | 투명 | `textPrimary` | — | 인라인 액션 |
 
 **Size 매핑:**
 | size | 높이 | paddingHorizontal | borderRadius |
 |---|---|---|---|
-| `md` (기본) | 54px | 20px | `l (14px)` |
-| `sm` | 40px | 12px | `m (10px)` |
+| `md` (기본) | 56px | 24px | `pill (9999px)` |
+| `sm` | 44px | 16px | `pill (9999px)` |
 
 **특수 동작:**
 - `disabled` 또는 `isLoading` 시 opacity 0.45 + 터치 비활성
@@ -732,8 +867,10 @@ interface CardProps extends ViewProps {
 
 | variant | 배경 | 테두리 | 용도 |
 |---|---|---|---|
-| `outlined` (기본) | `surface (#FFFFFF)` | `border (#ECEEF1)` 1px | 시세 카드, 상세 정보 카드 |
-| `muted` | `surfaceMuted (#F7F8FA)` | — | 비활성/배경 카드 |
+| `outlined` (기본) | `surface (#FFFFFF)` | `border (#E5E5EA)` 1px | 시세 카드, 상세 정보 카드 |
+| `muted` | `surfaceMuted (#F9F9F9)` | — | 비활성/배경 카드 |
+
+**스타일 특징:** borderRadius `l (16px)`, padding `l (16px)`, marginBottom `m (12px)`
 
 ---
 
@@ -751,33 +888,27 @@ interface ChipProps {
 ```
 
 **상태별 스타일:**
-| 상태 | 배경 | 텍스트 색 |
-|---|---|---|
-| `idle` (비선택) | `surfaceMuted (#F7F8FA)` | `textSecondary (#5B6470)` |
-| `selected` (선택) | `textPrimary (#0F1115)` | `white (#FFFFFF)` |
+| 상태 | 배경 | 텍스트 색 | 섀도우 |
+|---|---|---|---|
+| `idle` (비선택) | `surfaceSoft (#F0F0F3)` | `textSecondary (#6E6E73)` | 없음 |
+| `selected` (선택) | `primary (#5B6CFF)` | `white (#FFFFFF)` | `primary` 테마 섀도우 + elevation 3 |
 
-**크기:** height 36px, paddingHorizontal 14px, `borderRadius: round (9999px)` (완전 둥근 pill 형태)
+**크기:** height 40px, paddingHorizontal 18px, `borderRadius: pill (9999px)` (완전 둥근 pill 형태)
 
 ---
 
-### StepIndicator — `components/StepIndicator.tsx`
+### StepIndicator — `upload.tsx` 인라인 컴포넌트
 
-현재 진행 단계를 프로그레스 바로 시각화.
+별도 파일 없이 `upload.tsx` 내에 인라인으로 정의된 단계 표시 컴포넌트.
 
 **Props:**
 ```typescript
-interface StepIndicatorProps {
-  current: number;   // 현재 단계
-  total: number;     // 전체 단계 수
-  label?: string;    // 단계 레이블 (없으면 "단계 {current}")
-}
+{ current: number; total: number; label: string }
 ```
 
 **구조:**
-- 상단: 3px 높이의 프로그레스 바 (`width: (current/total) * 100%`)
-  - 트랙: `divider (#F1F2F5)` 배경
-  - 채움: `textPrimary (#0F1115)` 배경
-- 하단: 왼쪽 라벨 + 오른쪽 "1 / 2" 카운트
+- 왼쪽 라벨(단계명) + 오른쪽 `current / total` 카운트 (회색 슬래시 스타일)
+- `h3` 타이포그래피 기반, `margin-bottom: 22px`
 
 ---
 
@@ -790,7 +921,7 @@ interface StepIndicatorProps {
 interface SkeletonProps {
   width?: number | `${number}%`;  // 기본 '100%'
   height?: number;                 // 기본 14px
-  radius?: number;                 // 기본 borderRadius.s (6px)
+  radius?: number;                 // 기본 borderRadius.s (8px)
   style?: ViewStyle;
 }
 ```
@@ -799,40 +930,24 @@ interface SkeletonProps {
 
 ---
 
-### LoadingPriceGuideCard — `components/LoadingPriceGuideCard.tsx`
+### TabHeader & Icon — `components/Header.tsx`, `components/Icon.tsx`
 
-AI 분석 로딩 중 표시되는 참고 시세 안내 카드. **3개의 서브 카드**로 구성됩니다.
-
-**Props:**
-```typescript
-interface Props {
-  guide: RepairPriceGuide;  // 매칭된 시세 데이터
-}
-```
-
-**서브 카드 구성:**
-| 카드 | 내용 |
-|---|---|
-| **① 시세 카드** | 공종명 → 작업명 → "평균" + 가격(24px, Primary 색, weight 800) → 참고 범위 |
-| **② 변동 요인 카드** | "가격이 달라지는 이유" → 요인들(쉼표 구분) → 면책문구 |
-| **③ 비교 기준 카드** | "고치다의 비교 기준" → "최저가보다 작업 범위와 사후관리 가능성을 함께 비교합니다" |
-
-**하단 면책:** "아래 금액은 참고용 시세이며, 최종 비용은 전문가 확인 후 달라질 수 있어요." (중앙 정렬, 12px)
+**AppHeader**: 스택 화면(upload, analysis, request-review 등)에서 뒤로가기 버튼과 함께 표시되는 헤더 컴포넌트입니다. `TabHeader`는 탭 화면 상단에 대형 타이틀과 서브타이틀을 렌더링합니다.
+**Icon**: SFSymbols(`expo-symbols`) 및 `@expo/vector-icons`의 Ionicons를 래핑하여 일관된 사이즈와 색상을 주입하는 통합 아이콘 컴포넌트입니다.
 
 ---
 
-### SectionHeader — `components/SectionHeader.tsx`
+### PressableScale — `components/ui/PressableScale.tsx`
 
-섹션 제목 + 서브타이틀 컴포넌트.
+중앙 FAB 버튼 탭 시 살짝 눌리는 듯한 스케일 축소 애니메이션(`react-native-reanimated`)을 제공하여 인터랙션 경험을 고급화하는 래퍼 컴포넌트입니다.
 
-**Props:**
-```typescript
-interface SectionHeaderProps {
-  title: string;
-  subtitle?: string;
-  size?: 'md' | 'sm';  // md: h2(18px), sm: h3(16px)
-}
-```
+---
+
+## 🪝 커스텀 훅 (Custom Hooks)
+
+### useRequestFlow — `src/hooks/useRequestFlow.ts`
+
+UI와 비즈니스 로직을 분리하는 핵심 커스텀 훅입니다. 홈 CTA·FAB·업로드 화면이 공유하는 사진 추가 로직(`addPhotos`)을 담당합니다. 내부적으로 카메라 직접 촬영(`takePhoto`)과 갤러리 선택(`pickFromLibrary`)을 ActionSheet로 제공하며, 최대 3장 제한과 함께 `imageUris`/`imageBase64s` 쌍이 항상 동기화되도록 보장합니다. 햅틱 피드백(`expo-haptics`)과 권한 처리도 훅 내부에서 완전히 격리합니다.
 
 ---
 
@@ -872,6 +987,7 @@ interface AIRepairAnalysis {
     };
   };
   disclaimer: string;
+  priceGuide?: RepairPriceGuide;  // 로딩 중 표시될 참고 시세 (AI 응답에 포함될 수 있음)
 }
 ```
 
@@ -881,15 +997,18 @@ interface AIRepairAnalysis {
 interface ExpertResponse {
   id: string;
   expertName: string;
-  rating: number;
   available: boolean;
   workType: string;
   costLevel: string;
   visitRequired: boolean;
-  schedule: string;
   comment: string;
-  trustElements: string[];    // 신뢰 요소 (예: "작업 확인서 가능", "경력 10년 이상")
   warranty: WarrantyOption;
+  // 백엔드 연동 시 확장 가능한 선택 필드
+  rating?: number;
+  schedule?: string;
+  trustElements?: string[];        // 신뢰 요소 (예: "작업 확인서 가능", "경력 10년 이상")
+  responseBasis?: string;          // 응답 근거 (예: "사진 기반 확인 / 현장 실측 필요")
+  recommendedReason?: string;      // 추천순 정렬 시 사용자에게 보여줄 추천 이유
 }
 ```
 
@@ -897,11 +1016,23 @@ interface ExpertResponse {
 
 ```typescript
 interface WarrantyOption {
-  available: boolean;
   type: "작업 확인서" | "안심 보증서" | "없음";
-  period: string;              // "1년", "6개월", ""
-  description: string;         // 보증 설명
-  includedCare: string[];      // 포함 서비스 (예: ["재시공"], ["무상 점검"])
+  includedCare: string[];          // 포함 서비스 (예: ["재시공"], ["무상 점검"])
+  // 백엔드 연동 시 채워질 수 있는 선택 필드
+  available?: boolean;
+  period?: string;                 // "1년", "6개월", ""
+  description?: string;            // 보증 설명
+}
+```
+
+### `RequestCompleteness` — 요청서 완성도 인터페이스
+
+```typescript
+interface RequestCompleteness {
+  score: number;
+  completedItems: string[];
+  missingItems: string[];
+  recommendation: string;
 }
 ```
 
@@ -919,17 +1050,23 @@ interface RepairPriceGuide {
 }
 ```
 
-### `RequestData` — 요청 데이터 인터페이스
+### `RequestState` / `RequestData` — 요청 상태 인터페이스
 
 ```typescript
-interface RequestData {
-  id: string;
-  imageUri: string;
+interface RequestState {
+  imageUris: string[];
+  imageBase64s: string[];
   location: string;
   symptom: string;
-  analysis: AIRepairAnalysis;
-  draftText: string;
+  aiDraft: string;              // AI가 생성한 요청서 메시지 (사용자 편집 전)
+  selectedExpertId: string;     // 상담 요청할 전문가 ID
+  analysisResult: AIRepairAnalysis | null;
+  isLoading: boolean;
+  error: string | null;
 }
+
+// RequestData는 RequestState와 동일 타입 (type alias)
+type RequestData = RequestState;
 ```
 
 ---
@@ -940,118 +1077,88 @@ interface RequestData {
 gochida/
 ├── src/
 │   ├── app/                               # Expo Router 파일 기반 라우팅
-│   │   ├── _layout.tsx                    # 루트 레이아웃
-│   │   │                                   - RequestProvider로 전체 앱을 감싸 전역 상태 주입
-│   │   │                                   - Stack 네비게이터 설정 (헤더 스타일, 그림자 제거)
-│   │   │                                   - 6개 화면 등록 (index, upload, analysis,
-│   │   │                                     request-review, expert-responses, expert/[id])
+│   │   ├── (tabs)/                        # 메인 탭 내비게이터 (CustomTabBar & FAB)
+│   │   │   ├── _layout.tsx                # 하단 탭 바 레이아웃 및 중앙 카메라 FAB 설정
+│   │   │   ├── index.tsx                  # 홈 화면 (서비스 안내 가이드, 사진 요청 시작)
+│   │   │   ├── history.tsx                # 요청 내역 화면
+│   │   │   ├── chats.tsx                  # 채팅 화면 (전문가 상담 내역 Mock UI)
+│   │   │   └── profile.tsx                # 내 정보 화면 (메뉴, 데모 안내 등)
 │   │   │
-│   │   ├── index.tsx                      # 홈 화면
-│   │   │                                   - 서비스 소개 + 3단계 가이드 + "사진으로 시작하기" CTA
-│   │   │                                   - SafeAreaView 래핑, headerShown: false
-│   │   │
-│   │   ├── upload.tsx                     # 사진 업로드 + 위치/증상 선택
-│   │   │                                   - expo-image-picker (다중 선택, base64, quality 0.7)
-│   │   │                                   - LOCATIONS 7종 + SYMPTOMS 6종 Chip
-│   │   │                                   - 3가지 유효성 검증 → canProceed 판단
-│   │   │
-│   │   ├── analysis.tsx                   # AI 분석 결과 리포트
-│   │   │                                   - 3단 상태 UI (로딩/에러/성공)
-│   │   │                                   - 로딩: Skeleton + LoadingPriceGuideCard
-│   │   │                                   - 에러: ErrorMark + 재시도/재업로드/직접작성 분기
-│   │   │                                   - 성공: Badge Row + Section + BulletLine + KV Row
-│   │   │
-│   │   ├── request-review.tsx             # 요청서 초안 확인 및 추가 메모
-│   │   │                                   - StepIndicator 2/2
-│   │   │                                   - AI 자동 생성 KV 카드 (3행)
-│   │   │                                   - TextInput (multiline, minHeight 120px)
-│   │   │                                   - KeyboardAvoidingView (iOS padding)
-│   │   │
-│   │   ├── expert-responses.tsx           # 전문가 응답 목록
-│   │   │                                   - headerLeft: null (뒤로가기 차단)
-│   │   │                                   - 로딩: 3개 Skeleton 카드 + ActivityIndicator
-│   │   │                                   - 데이터: 전문가 카드 (이름/별점/보증/비용/방문/소견)
-│   │   │
-│   │   └── expert/
-│   │       └── [id].tsx                   # 전문가 상세 (동적 라우팅)
-│   │                                       - useLocalSearchParams로 ID 수신
-│   │                                       - cancelled 플래그 클린업 패턴
-│   │                                       - getAvailableColor() 유틸리티로 상태 색상 결정
-│   │                                       - 5개 상세 행 테이블 + 상담하기 CTA
+│   │   ├── _layout.tsx                    # 루트 레이아웃 (RequestContext 주입, Stack 설정)
+│   │   ├── upload.tsx                     # 1단계: 사진 업로드 및 위치/증상 선택
+│   │   ├── analysis.tsx                   # 2단계: AI 실시간 진단 결과 확인 (시공 비용, 발견근거 등)
+│   │   ├── request-review.tsx             # 3단계: AI 생성 요청서 검토 및 최종 의뢰 전송
+│   │   ├── expert-responses.tsx           # 4단계: 매칭된 전문가별 카드형 견적서/응답 비교
+│   │   ├── expert/
+│   │   │   └── [id].tsx                   # 5단계: 전문가 상세 프로필 및 안심 보증서/확인서 확인
+│   │   ├── consultation/
+│   │   │   └── [expertId].tsx             # 6단계: 요청 요약·첫 메시지 확인 후 상담 시작
+│   │   └── chat/
+│   │       └── [id].tsx                   # 7단계: 상담방 메시지 조회·전송
 │   │
-│   ├── components/                        # 재사용 가능한 원자적 UI 컴포넌트 (8개)
-│   │   ├── Badge.tsx                      # 5-variant 상태 레이블 (primary/success/warning/danger/neutral)
-│   │   ├── Button.tsx                     # 4-variant CTA 버튼 (primary/secondary/outline/ghost)
-│   │   ├── Card.tsx                       # 2-variant 범용 카드 (outlined/muted, 터치 자동 전환)
-│   │   ├── Chip.tsx                       # 토글 선택형 Pill 버튼 (idle/selected)
-│   │   ├── LoadingPriceGuideCard.tsx      # AI 로딩 중 참고 시세 카드 (3개 서브 카드)
-│   │   ├── SectionHeader.tsx              # 섹션 제목 (md: h2 / sm: h3) + 서브타이틀
-│   │   ├── Skeleton.tsx                   # 애니메이션 로딩 자리표시자 (opacity 펄스, 700ms)
-│   │   └── StepIndicator.tsx              # 프로그레스 바 + 단계 라벨 + 카운트
+│   ├── components/                        # 재사용 가능한 UI 컴포넌트
+│   │   ├── ui/
+│   │   │   └── PressableScale.tsx         # 터치 시 스케일 축소 애니메이션 래퍼
+│   │   ├── Badge.tsx                      # 5가지 변형 상태 레이블
+│   │   ├── Header.tsx                     # AppHeader(스택) / TabHeader(탭) 헤더 컴포넌트
+│   │   ├── Icon.tsx                       # expo-symbols + Ionicons 통합 아이콘 컴포넌트
+│   │   ├── Button.tsx                     # 4가지 타입의 둥근 CTA/보조 버튼
+│   │   ├── Card.tsx                       # Outlined/Muted 레이어드 카드 박스
+│   │   ├── CertificatePreviewCard.tsx      # 작업 확인서 미리보기 카드
+│   │   ├── Chip.tsx                       # Pill 형태의 토글 선택 버튼 (햅틱 피드백 적용)
+│   │   ├── ProcessBottomNav.tsx            # 요청 진행 화면 공용 하단 내비게이션
+│   │   ├── ProcessCta.tsx                  # 요청 진행 화면 공용 CTA
+│   │   ├── Skeleton.tsx                   # 투명도 애니메이션 자리표시자
+│   │   └── TrustStatsCard.tsx              # 전문가 신뢰 지표 카드
 │   │
 │   ├── context/
-│   │   └── RequestContext.tsx             # 전역 상태 관리
-│   │                                       - 8개 상태: imageUris, imageBase64s, location, symptom,
-│   │                                         analysisResult, draftText, isLoading, error
-│   │                                       - 2개 액션: submitAnalysis(), clearRequest()
-│   │                                       - useMemo로 불필요한 re-render 방지
-│   │                                       - useCallback으로 함수 참조 안정화
+│   │   └── RequestContext.tsx             # 요청·추가 메모·상담방 전역 상태 관리
+│   │
+│   ├── hooks/                             # 비즈니스 로직 격리용 커스텀 훅
+│   │   └── useRequestFlow.ts              # 사진 촬영/앨범 선택, 권한 처리, Haptics 연동 (홈·FAB·업로드 공유)
 │   │
 │   ├── data/
-│   │   ├── mockData.ts                    # Mock 데이터
-│   │   │                                   - mockExpertResponses: 3명의 가상 전문가 응답
-│   │   │                                     (김반장 홈케어 ★4.8 / 꼼꼼시공 이기사 ★4.9 /
-│   │   │                                      뚝딱뚝딱 만물상 ★4.5)
-│   │   │                                   - buildMockAnalysis(): 방충망/창호 기준 분석 결과 생성기
-│   │   │
-│   │   └── repairPriceGuides.ts           # 7개 공종별 참고 시세 데이터
-│   │                                       - getSuggestedPriceGuide(): 위치+증상 → 시세 매칭 함수
-│   │                                         (14가지 휴리스틱 규칙, fallback은 무작위)
+│   │   ├── mockData.ts                    # 시공자 Mock 데이터 및 분석 Mock 생성
+│   │   └── repairPriceGuides.ts           # 7대 시공 영역 시세 데이터 및 매칭 휴리스틱
 │   │
 │   ├── services/
-│   │   ├── aiService.ts                   # AI 연동 서비스
-│   │   │                                   - buildPrompt(): 프롬프트 생성 (역할+규칙+스키마)
-│   │   │                                   - stripJsonFences(): JSON 마크다운 펜스 제거
-│   │   │                                   - callGeminiWithEdgeCases(): API 호출 + 45초 Timeout
-│   │   │                                     + 429 Rate Limit + 기타 에러 처리
-│   │   │                                   - analyzeImage(): 진입점 함수 (Mock/실제 분기)
-│   │   │
-│   │   └── expertService.ts               # 전문가 Mock API 서비스
-│   │                                       - submitRequest(): 1.5초 딜레이 시뮬레이션
-│   │                                       - fetchExpertResponses(): 1초 딜레이 후 3명 반환
-│   │                                       - fetchExpertResponseDetail(): 0.5초 딜레이 후 단건 반환
+│   │   ├── aiService.ts                   # Gemini API 멀티모달 프롬프트 송수신 및 방어적 파싱
+│   │   └── expertService.ts               # 전문가 응답 API 요청 시뮬레이션
 │   │
 │   ├── theme/
-│   │   └── index.ts                       # 디자인 토큰 시스템
-│   │                                       - colors: 18색 팔레트 + 2개 하위호환 별칭
-│   │                                       - typography: 8단계 텍스트 스케일
-│   │                                       - spacing: 6단계 간격 (4~44px)
-│   │                                       - borderRadius: 5단계 모서리 (6~9999px)
-│   │                                       - shadows: soft (모두 0/투명 — 플랫 디자인)
+│   │   └── index.ts                       # 프리미엄 UI 디자인 토큰 시스템 (Colors, Shadows, Radius 등)
 │   │
 │   ├── types/
-│   │   └── index.ts                       # 공유 TypeScript 인터페이스 (5개)
-│   │                                       - AIRepairAnalysis, ExpertResponse, WarrantyOption,
-│   │                                         RepairPriceGuide, RequestData
+│   │   └── index.ts                       # 공용 TypeScript 인터페이스 모음
 │   │
 │   └── utils/
-│       └── expertDisplay.ts               # 표현 로직 유틸리티
-│                                           - getAvailableColor(): 가능여부 → 색상 매핑
-│                                             ('가능'/true → success, '불가'/false → danger, 그 외 → warning)
+│       ├── expertDisplay.ts               # 상태값 조건부 색상 매핑 등 유틸리티
+│       └── text.ts                        # AI 텍스트 정규화 및 문장 분리
 │
 ├── assets/                                # 정적 자원
-│   └── images/                            # 아이콘, 스플래시, 파비콘
+│   └── images/                            # 아이콘, 스플래시, 파비콘, 일러스트
 │       ├── icon.png                       # iOS 앱 아이콘
 │       ├── android-icon-foreground.png    # Android 적응형 아이콘 전경
 │       ├── android-icon-background.png    # Android 적응형 아이콘 배경
 │       ├── android-icon-monochrome.png    # Android 단색 아이콘
 │       ├── splash-icon.png                # 스플래시 화면 로고 (200px)
-│       └── favicon.png                    # Web 파비콘
+│       ├── favicon.png                    # Web 파비콘
+│       ├── hero.png                       # 홈 헤더 로고 아이콘
+│       ├── Hero_RepairFlow.png            # 홈 Hero 배너 일러스트
+│       └── Asset_*.png                    # 홈 대시보드 목업 일러스트 8장
+│                                          #   (AI 요청서, 시세 가이드, 업로드 카메라, 보증서,
+│                                          #    전문가 카드, 방충망/실리콘/문 수리 예시)
 │
 ├── docs/
+│   ├── BRANCH_STRATEGY.md                 # GitHub Flow 기반 브랜치·커밋·PR·릴리스 규칙
 │   └── PRD.md                             # 제품 요구사항 정의서 (AX/DX 전략, MoSCoW, 지표)
 │
-├── ref/                                   # 참고 스크린샷 이미지 (8장)
+├── .github/
+│   └── pull_request_template.md            # 변경 이유·검증·이슈 연결을 위한 PR 템플릿
+│
+├── ref/                                   # 참고 자료
+│   ├── IMG_*.PNG                          # 참고 스크린샷 이미지 (8장)
+│   └── prototype/                         # 리디자인 기준이 된 웹 프로토타입 (HTML/JSX + 스크린샷 + 기록 문서)
 │
 ├── app.json                               # Expo 앱 설정 (번들 ID, 권한 메시지, 플러그인)
 ├── tsconfig.json                          # TypeScript 설정 (strict, path alias @/*)
@@ -1080,10 +1187,15 @@ gochida/
 
 | 기술 | 버전 | 역할 |
 |---|---|---|
-| react-native-reanimated | ~4.1.1 | 네이티브 드라이버 애니메이션 (Skeleton 펄스) |
+| react-native-reanimated | ~4.1.1 | 네이티브 드라이버 애니메이션 (Skeleton 펄스, PressableScale) |
 | react-native-gesture-handler | ~2.28.0 | 제스처 처리 |
 | react-native-safe-area-context | ~5.6.0 | SafeAreaView (노치/홈바 대응) |
 | react-native-screens | ~4.16.0 | 네이티브 화면 최적화 |
+| react-native-svg | 15.12.1 | SVG 아이콘 렌더링 |
+| react-native-worklets | 0.5.1 | Reanimated 워크릿 지원 |
+| expo-linear-gradient | ~15.0.8 | Hero 배너·탭 바 그라데이션 |
+| expo-blur | ~15.0.8 | BlurView 기반 반투명 플로팅 탭 바 |
+| expo-symbols | ~1.0.8 | SF Symbols 네이티브 아이콘 |
 
 ### 기타
 
@@ -1092,7 +1204,15 @@ gochida/
 | expo-haptics | ~15.0.8 | 햅틱 피드백 |
 | expo-splash-screen | ~31.0.13 | 스플래시 화면 |
 | expo-status-bar | ~3.0.9 | 상태바 스타일 관리 |
-| @expo/vector-icons | ^15.0.3 | 벡터 아이콘 |
+| expo-image | ~3.0.11 | 고성능 이미지 렌더링 |
+| expo-font | ~14.0.11 | 커스텀 폰트 로딩 |
+| expo-constants | ~18.0.13 | 앱 상수 접근 |
+| expo-linking | ~8.0.11 | 딥링크 처리 |
+| expo-system-ui | ~6.0.9 | 시스템 UI 설정 |
+| expo-web-browser | ~15.0.10 | 인앱 웹 브라우저 |
+| @expo/vector-icons | ^15.0.3 | Ionicons 등 벡터 아이콘 |
+| @react-navigation/native | ^7.1.8 | React Navigation 코어 |
+| @react-navigation/bottom-tabs | ^7.4.0 | 하단 탭 네비게이션 |
 | react-native-web | ~0.21.0 | 웹 호환 레이어 |
 
 ### 개발 도구
@@ -1303,7 +1423,7 @@ npm run lint      # ESLint 실행
 | **API 키 노출** | `EXPO_PUBLIC_*` 접두어로 클라이언트에 노출됨 | 서버 사이드 프록시를 통한 API 키 보호 |
 | **이미지 데이터** | Base64로 직접 Gemini에 전달 | 민감 사진 포함 가능성 주의 |
 | **AI 결과 정확도** | 1차 분석 참고용 | "최종 진단은 전문가 확인 후" 면책문구 필수 |
-| **`.env` 파일** | `.gitignore`에 `.env*.local`만 등록 | `.env` 자체도 `.gitignore`에 추가 권장 |
+| **`.env` 파일** | `.gitignore`에서 `.env`와 `.env*.local` 제외 | `.env.example`에는 비밀값 없이 키 이름만 유지 |
 | **Mock 데이터** | 클라이언트 코드에 포함 | 프로덕션 빌드에서 트리 셰이킹 고려 |
 
 ---
@@ -1314,16 +1434,18 @@ npm run lint      # ESLint 실행
 - [ ] Remote Config 기반 동적 프롬프트 교체 (Prompt CMS)
 - [ ] 로컬 이벤트 로깅 구조 구현
 - [ ] 초안 무수정 통과율(Zero-Edit Rate) 측정
+- [ ] GitHub Actions에 `lint`·`typecheck` 검사 추가 및 `main` 보호 규칙 적용
 
 ### 🟡 Should Have (서비스 완성도)
+- [x] 카메라 직접 촬영 기능 (`expo-image-picker` 카메라 모드 — `useRequestFlow.takePhoto()`로 구현 완료)
+- [x] 사용자-전문가 상담 준비 및 로컬 Mock 채팅 (`RequestContext` 기반 상태 유지)
 - [ ] 실제 전문가 매칭 백엔드 연동
-- [ ] 카메라 직접 촬영 기능 (`expo-camera`)
+- [ ] 실시간 채팅 백엔드 및 영구 저장 연동
 - [ ] 서버 사이드 AI 프록시 (API 키 보안)
-- [ ] 사용자 요청 이력 관리 (마이페이지)
+- [ ] 사용자 요청 이력 관리 백엔드 연동 (현재 요청/내 정보 탭은 Mock UI)
 - [ ] 푸시 알림 (전문가 응답 수신 시)
 
 ### 🟢 Could Have (고도화)
-- [ ] 사용자-전문가 인앱 채팅
 - [ ] 실시간 AI 답변 스트리밍 (UX 개선)
 - [ ] 전문가용 별도 대시보드 앱
 - [ ] 전문가 프로필 및 포트폴리오
@@ -1339,4 +1461,3 @@ npm run lint      # ESLint 실행
 ## 📄 라이선스
 
 이 프로젝트는 개인 및 학습 목적으로 제작되었습니다.
-# gochida
