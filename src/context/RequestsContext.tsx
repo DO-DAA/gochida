@@ -54,13 +54,19 @@ export function RequestsProvider({ children }: { children: React.ReactNode }) {
         setBroken(read.broken);
       });
     if (Platform.OS !== 'web') return;
-    // 다른 탭에서 바꾼 요청서 한 건만 다시 읽음. 이 탭에서 저장하지 못한 요청서는 그대로 둠
+    // 다른 탭에서 바꾼 요청서 한 건만 다시 읽음. 글과 사진이 따로 저장되므로 둘 다 따라감
     const follow = async (e: StorageEvent) => {
-      if (!e.key?.startsWith(REQUEST)) return;
-      const id = e.key.slice(REQUEST.length);
-      const changed = parseSaved(e.newValue, await AsyncStorage.getItem(PHOTOS + id));
+      const prefix = [REQUEST, PHOTOS].find((p) => e.key?.startsWith(p));
+      if (!e.key || !prefix) return;
+      const id = e.key.slice(prefix.length);
+      const saved = parseSaved(await AsyncStorage.getItem(REQUEST + id), await AsyncStorage.getItem(PHOTOS + id));
+      const here = latest.current.find((r) => r.id === id);
       const others = latest.current.filter((r) => r.id !== id);
-      show(changed ? [...others, changed].sort((a, b) => b.createdAt - a.createdAt) : others);
+      if (saved) {
+        // 이 탭에서 저장하지 못한 항목은 덮어쓰지 않음. 사진은 만든 뒤 바뀌지 않으므로 어느 쪽이든 있는 것을 씀
+        const merged = { ...saved, ...saver.unsaved(id), photos: saved.photos.length ? saved.photos : here?.photos ?? [] };
+        show([...others, merged].sort((a, b) => b.createdAt - a.createdAt));
+      } else if (prefix === REQUEST) show(others);
       // 다른 탭에서 지워 자리가 났을 수 있음
       void saver.retry();
     };
@@ -78,7 +84,7 @@ export function RequestsProvider({ children }: { children: React.ReactNode }) {
     },
     update: (id, patch) => {
       show(latest.current.map((r) => (r.id === id ? { ...r, ...patch } : r)));
-      void saver.update(id);
+      void saver.update(id, patch);
     },
     remove: (id) => {
       show(latest.current.filter((r) => r.id !== id));

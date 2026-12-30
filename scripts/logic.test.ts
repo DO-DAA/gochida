@@ -43,6 +43,7 @@ test('무엇이 고장 났는지 글에 적힘', () => {
   const say = (item: string, symptom: string, what?: string, place = '욕실') => buildMessage({ item, symptom, what, place, since: '오늘', photoCount: 0 }).split('\n')[0];
   assert.equal(say('drain', 'clog'), '안녕하세요. 욕실 변기 수리 문의드립니다.');
   assert.equal(say('drain', 'drain'), '안녕하세요. 욕실 배수구 수리 문의드립니다.');
+  assert.equal(say('wall', 'wet', undefined, '거실'), '안녕하세요. 거실 누수 수리 문의드립니다.');
   assert.equal(say('other', 'broken', '신발장 문', '현관'), '안녕하세요. 현관 신발장 문 수리 문의드립니다.');
   assert.equal(say('other', 'broken'), '안녕하세요. 욕실 수리 문의드립니다.');
   assert.equal(say('other', 'broken', '', '다른 곳'), '안녕하세요. 집수리 문의드립니다.');
@@ -53,7 +54,8 @@ test('사진에서 위험이 보이면 할 일부터 알리고 직접 확인을 
   const r = { item: 'door', symptom: 'noise', reading: { suspect: '', seen: [], unsure: [], risky: true } };
   const v = verdictOf(r);
   assert.deepEqual([v?.verdict, v?.checks, v?.first], ['call', undefined, RISKY_FIRST]);
-  // 증상에 할 일이 이미 있으면 그것을 씀
+  // 사진의 위험과 상관없는 할 일(깨진 조각 덮기 등)로 대신하지 않음
+  assert.equal(verdictOf({ ...r, item: 'silicone', symptom: 'tile' })?.first, RISKY_FIRST);
   assert.equal(verdictOf({ ...r, item: 'faucet', symptom: 'leak' })?.first, findSymptom('faucet', 'leak')?.first);
   assert.equal(verdictOf({ item: 'door', symptom: 'noise' })?.verdict, 'try');
 });
@@ -86,7 +88,7 @@ test('저장하지 못한 것은 기억했다가 자리가 나면 다시 저장�
   await b.saver.add(b.make('b', 700));
   assert.equal(b.state.problem, NO_PHOTOS);
   // 다른 요청서가 잘 저장돼도 알림은 남음
-  await b.saver.update('a');
+  await b.saver.update('a', {});
   assert.equal(b.state.problem, NO_PHOTOS);
   await b.drop('a');
   assert.deepEqual([b.state.problem, b.saved.has(PHOTOS + 'b'), b.saved.has(REQUEST + 'a')], ['', true, false]);
@@ -97,11 +99,27 @@ test('글도 저장하지 못하면 알리고, 막힌 저장소에서는 지우�
   await b.saver.add(b.make('a'));
   assert.equal(b.state.problem, NO_ROOM);
   b.state.error = 'SecurityError: denied';
-  await b.saver.update('a');
+  await b.saver.update('a', { status: 'sent' });
   assert.equal(b.state.problem, BLOCKED);
+  // 다른 탭의 변경과 합칠 때 쓸 항목
+  assert.equal(b.saver.unsaved('a')?.status, 'sent');
   b.state.room = 1000;
   await b.saver.retry();
-  assert.deepEqual([b.state.problem, b.saved.has(REQUEST + 'a')], ['', true]);
+  assert.deepEqual([b.state.problem, b.saved.has(REQUEST + 'a'), b.saver.unsaved('a')], ['', true, undefined]);
+});
+
+test('되살릴 수 없는 사진은 자리가 모자라도 지우지 않음', async () => {
+  // 사진을 모르는 탭
+  const b = box(1000);
+  b.saved.set(PHOTOS + 'a', 'x'.repeat(995));
+  await b.saver.add(b.make('a'));
+  assert.deepEqual([b.state.problem, b.saved.has(PHOTOS + 'a')], [NO_ROOM, true]);
+  // 자리 문제가 아닌 오류
+  const c = box(0);
+  c.state.error = 'SecurityError: denied';
+  c.saved.set(PHOTOS + 'a', '[]');
+  await c.saver.add(c.make('a', 10));
+  assert.deepEqual([c.state.problem, c.saved.has(PHOTOS + 'a')], [BLOCKED, true]);
 });
 
 test('견적 비교는 낮은 금액과 빠진 것을 함께 말함', () => {
@@ -130,7 +148,7 @@ test('손상된 저장 기록은 버리고 나머지는 살림', () => {
   assert.deepEqual(read(ok, '["data:a"]')?.photos, ['data:a']);
   assert.equal(read({ ...ok, reading: { suspect: '', seen: [{}], unsure: [] } })?.reading, undefined);
   const half = read({ ...ok, quotes: [{}, q('A', 8)], reading: {} }, '깨짐');
-  assert.deepEqual([half?.quotes.length, half?.reading, half?.photos], [1, undefined, []]);
+  assert.deepEqual([half?.quotes.length, half?.lostQuotes, half?.reading, half?.photos], [1, 1, undefined, []]);
 });
 
 test('금액은 만 원으로 읽고, 원으로 적은 것은 바꿈', () => {

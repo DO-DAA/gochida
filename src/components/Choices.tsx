@@ -28,7 +28,7 @@ export function Choices<T extends string | number | boolean | null>({ label, opt
   return (
     <View role="radiogroup" aria-label={label} style={styles.options} {...keys}>
       {options.map((o) => (
-        <Tap key={o.label} role="radio" aria-checked={o.value === value} tabIndex={o.value === value ? 0 : -1} style={styles.choice} onPress={() => onChange(o.value)}>
+        <Tap key={o.label} role="radio" aria-checked={o.value === value} {...(Platform.OS === 'web' && { tabIndex: o.value === value ? 0 : -1 })} style={styles.choice} onPress={() => onChange(o.value)}>
           <Text style={[styles.text, o.value === value && styles.on]}>{o.label}</Text>
         </Tap>
       ))}

@@ -9,7 +9,7 @@ export const PHOTOS = 'gochida.photos.';
 
 export const NO_PHOTOS = '저장 공간이 부족해 사진은 저장하지 못했습니다. 화면을 닫기 전에 보내 주세요.';
 export const NO_ROOM = '저장 공간이 부족해 저장하지 못했습니다. 글을 복사해 두거나 지난 요청서를 지워 주세요.';
-export const BLOCKED = '이 브라우저에서는 저장할 수 없습니다. 화면을 닫기 전에 글을 복사해 두세요.';
+export const BLOCKED = '지금은 저장할 수 없습니다. 화면을 닫기 전에 글을 복사해 두세요.';
 export const NOT_REMOVED = '지우지 못했습니다. 다시 해 주세요.';
 
 interface Storage {
@@ -25,39 +25,51 @@ const isFull = (e: unknown) => /quota|full|space|exceed/i.test(e instanceof Erro
  * 알림은 못 한 것이 하나도 없을 때만 지움
  */
 export function createSaver(storage: Storage, find: (id: string) => RepairRequest | undefined, report: (problem: string) => void) {
-  const texts = new Set<string>();
+  /** 저장하지 못한 글과 견적. 요청서 id마다 이 탭에서 바꾼 항목만 */
+  const texts = new Map<string, Partial<RepairRequest>>();
   const photos = new Set<string>();
   let queue: Promise<void> = Promise.resolve();
-  let blocked = false;
 
   const put = async (key: string, value: unknown) => {
     try {
       await storage.setItem(key, JSON.stringify(value));
-      return true;
+      return 'saved';
     } catch (e) {
-      blocked = !isFull(e);
-      return false;
+      return isFull(e) ? 'full' : 'blocked';
     }
   };
 
   const flush = async () => {
-    blocked = false;
-    // 글과 견적 먼저. 자리가 모자라면 이 요청서의 사진을 지우고 다시 저장함
-    for (const id of [...texts]) {
-      texts.delete(id);
+    const failed = { text: false, photos: false, blocked: false };
+    // 글과 견적 먼저
+    for (const [id, patch] of [...texts]) {
       const request = find(id);
-      if (!request) continue;
-      const { photos: own, ...rest } = request;
-      if (await put(REQUEST + id, rest)) continue;
-      await storage.removeItem(PHOTOS + id).catch(() => {});
-      if (own.length) photos.add(id);
-      if (!(await put(REQUEST + id, rest))) texts.add(id);
+      let result = 'saved';
+      if (request) {
+        const { photos: own, ...rest } = request;
+        result = await put(REQUEST + id, rest);
+        // 자리가 모자라면 이 요청서의 사진을 지우고 다시 저장함. 이 탭이 사진을 갖고 있어 되살릴 수 있을 때만
+        if (result === 'full' && own.length) {
+          await storage.removeItem(PHOTOS + id).catch(() => {});
+          photos.add(id);
+          result = await put(REQUEST + id, rest);
+        }
+      }
+      if (result !== 'saved') {
+        failed.text = true;
+        failed.blocked ||= result === 'blocked';
+      } else if (texts.get(id) === patch) texts.delete(id);
     }
     for (const id of [...photos]) {
       const request = find(id);
-      if (!request || (await put(PHOTOS + id, request.photos))) photos.delete(id);
+      const result = request ? await put(PHOTOS + id, request.photos) : 'saved';
+      if (result === 'saved') photos.delete(id);
+      else {
+        failed.photos = true;
+        failed.blocked ||= result === 'blocked';
+      }
     }
-    report(!texts.size && !photos.size ? '' : blocked ? BLOCKED : texts.size ? NO_ROOM : NO_PHOTOS);
+    report(!failed.text && !failed.photos ? '' : failed.blocked ? BLOCKED : failed.text ? NO_ROOM : NO_PHOTOS);
   };
 
   // 저장과 삭제를 한 줄로 세움. 지운 요청서가 늦게 끝난 저장으로 되살아나지 않게 함
@@ -68,14 +80,16 @@ export function createSaver(storage: Storage, find: (id: string) => RepairReques
 
   return {
     add: (r: RepairRequest) => {
-      texts.add(r.id);
+      texts.set(r.id, r);
       if (r.photos.length) photos.add(r.id);
       return run();
     },
-    update: (id: string) => {
-      texts.add(id);
+    update: (id: string, patch: Partial<RepairRequest>) => {
+      texts.set(id, { ...texts.get(id), ...patch });
       return run();
     },
+    /** 이 탭에서 바꿨지만 아직 저장하지 못한 항목 */
+    unsaved: (id: string) => texts.get(id),
     /** 저장하지 못한 것이 남아 있으면 다시 해 봄 */
     retry: () => (texts.size || photos.size ? run() : queue),
     remove: async (id: string) => {

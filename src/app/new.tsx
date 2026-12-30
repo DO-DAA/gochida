@@ -191,12 +191,10 @@ export default function NewRequest() {
       message: buildMessage({ ...answers, photoCount: photos.length }, found),
     });
     Object.assign(draft, { of: '', photos: [] });
-    // 만든 뒤에는 뒤로 가기가 질문이 아니라 첫 화면으로 가게 함. 새로 고친 뒤라 쌓인 화면이 없으면 브라우저의 뒤로 가기만 질문으로 감
-    const made = { pathname: '/request', params: { id, ...(failed && { failed }) } } as const;
-    if (router.canDismiss()) {
-      router.dismissAll();
-      router.push(made);
-    } else router.replace(made);
+    // 만든 뒤에는 뒤로 가기가 질문이 아니라 첫 화면으로 가게 함. 질문 도중 새로 고쳤으면 맨 앞 화면도 질문이라 첫 화면으로 바꿈
+    if (router.canDismiss()) router.dismissAll();
+    router.replace('/');
+    router.push({ pathname: '/request', params: { id, ...(failed && { failed }) } });
   };
 
   return (

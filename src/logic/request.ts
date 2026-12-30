@@ -36,6 +36,8 @@ export interface RepairRequest {
   message: string;
   status: Status;
   quotes: Quote[];
+  /** 저장된 내용이 깨져 읽지 못한 견적 수 */
+  lostQuotes?: number;
   reading?: PhotoReading;
 }
 
@@ -101,7 +103,8 @@ export function verdictOf(r: Pick<RepairRequest, 'item' | 'symptom' | 'reading'>
     return {
       ...s, verdict: 'call' as const, headline: '손대지 말고 기사를 부르세요', checks: undefined,
       cause: 'AI가 사진에서 위험해 보이는 곳을 찾았습니다. 틀릴 수 있으니 기사에게 꼭 확인받으세요.',
-      first: s.first ?? RISKY_FIRST,
+      // 전기 · 가스 · 누수처럼 멈춰 세우는 증상만 제 할 일을 씀. 나머지는 사진의 위험과 상관없는 안내임
+      first: s.gate ? s.first : RISKY_FIRST,
     };
   }
   return s;
@@ -128,12 +131,14 @@ export function parseSaved(raw: string | null, rawPhotos: string | null = null):
   if (!r || typeof r.id !== 'string' || typeof r.createdAt !== 'number' || typeof r.message !== 'string' ||
     !['made', 'sent', 'done'].includes(r.status) || !findSymptom(r.item, r.symptom)) return null;
   const photos = parse(rawPhotos);
+  const quotes: Quote[] = Array.isArray(r.quotes) ? r.quotes.filter(isQuote) : [];
   return {
     ...r,
     place: String(r.place ?? ''),
     what: typeof r.what === 'string' ? r.what : undefined,
     photos: Array.isArray(photos) ? photos.filter((p) => typeof p === 'string') : [],
-    quotes: Array.isArray(r.quotes) ? r.quotes.filter(isQuote) : [],
+    quotes,
+    lostQuotes: Array.isArray(r.quotes) ? r.quotes.length - quotes.length : 0,
     reading: isReading(r.reading) ? r.reading : undefined,
   };
 }
