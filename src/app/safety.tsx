@@ -1,12 +1,14 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { Screen } from '../components/Screen';
-import { GAS_FIRST, POWER_FIRST, WATER_FIRST } from '../logic/catalog';
+import { Title } from '../components/Title';
+import { GAS_FIRST, POWER_FIRST, WATER_FIRST, WET_ELECTRIC_FIRST } from '../logic/catalog';
 import { canReadPhotos } from '../services/photoReading';
 import { theme } from '../theme';
 
 const RULES = [
-  { title: '탄 냄새나 연기', lines: POWER_FIRST },
+  { title: '탄 냄새, 연기, 그을음', lines: POWER_FIRST },
   { title: '가스 냄새', lines: GAS_FIRST },
+  { title: '콘센트나 전기제품이 젖었을 때', lines: WET_ELECTRIC_FIRST },
   { title: '물이 샐 때', lines: WATER_FIRST },
   { title: '차단기가 자꾸 내려갈 때', lines: ['억지로 올려 두지 마세요. 전기가 새는 상태일 수 있습니다.', '마지막에 꽂은 가전제품의 플러그를 빼고 전기 기사를 부르세요.'] },
   { title: '높은 창문', lines: ['몸을 밖으로 내밀지 마세요.', '방충망이 빠졌으면 창문을 닫아 두고 맡기세요.'] },
@@ -16,7 +18,7 @@ const RULES = [
 export default function Safety() {
   return (
     <Screen name="안전 수칙">
-      <Text role="heading" aria-level={1} style={styles.title}>고치기 전에 먼저 할 일</Text>
+      <Title style={{ marginBottom: 20 }}>고치기 전에 먼저 할 일</Title>
       {RULES.map((rule) => (
         <View key={rule.title} style={styles.rule}>
           <Text role="heading" aria-level={2} style={styles.head}>{rule.title}</Text>
@@ -29,7 +31,6 @@ export default function Safety() {
 }
 
 const styles = StyleSheet.create({
-  title: { ...theme.type.title, color: theme.colors.ink, marginBottom: 20 },
   rule: { paddingVertical: 20, borderTopWidth: 1, borderTopColor: theme.colors.line },
   head: { ...theme.type.head, color: theme.colors.ink, marginBottom: 4 },
   line: { ...theme.type.body, color: theme.colors.ink },

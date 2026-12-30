@@ -1,8 +1,8 @@
 import { Platform, Share } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 
-/** textOnly=글만 감. 사진이 있었으면 따로 보내야 함 */
-export type Sent = 'shared' | 'textOnly' | 'copied' | 'cancelled';
+/** textOnly=글만 감. 사진이 있었으면 따로 보내야 함. unknown=보냈는지 취소했는지 알 수 없음 */
+export type Sent = 'shared' | 'textOnly' | 'unknown' | 'copied' | 'cancelled';
 
 const toFile = async (uri: string, i: number) => {
   const blob = await (await fetch(uri)).blob();
@@ -17,6 +17,8 @@ export async function copyText(text: string): Promise<void> {
 export async function shareRequest(text: string, photos: string[]): Promise<Sent> {
   if (Platform.OS !== 'web') {
     const result = await Share.share({ message: text });
+    // Android는 공유 창을 취소해도 sharedAction을 돌려줌
+    if (Platform.OS === 'android') return 'unknown';
     return result.action === Share.dismissedAction ? 'cancelled' : 'textOnly';
   }
   if (!navigator.share) {

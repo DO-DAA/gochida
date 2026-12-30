@@ -1,9 +1,25 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import type { PressableProps, StyleProp, ViewStyle } from 'react-native';
 import { theme } from '../theme';
 
 type TapProps = Omit<PressableProps, 'style' | 'children'> & { style?: StyleProp<ViewStyle>; children: React.ReactNode };
+
+/** 화면이 바뀐 뒤 이 시간 안에 온 누름은 앞 화면을 두 번 누른 것으로 봄(ms) */
+const DOUBLE_TAP = 400;
+
+/** 두 번 두드려 다음 질문까지 답하는 일을 막음. key가 바뀌면 새 화면으로 봄 */
+export function useGuard(key?: string) {
+  const last = useRef(0);
+  useEffect(() => {
+    last.current = Date.now();
+  }, [key]);
+  return (act: () => void) => {
+    if (Date.now() - last.current < DOUBLE_TAP) return;
+    last.current = Date.now();
+    act();
+  };
+}
 
 /** 누를 수 있는 모든 것의 바탕. 누르거나 마우스를 올리면 옅어짐 */
 export function Tap({ style, children, ...props }: TapProps) {

@@ -1,9 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ITEMS } from '../src/logic/catalog.ts';
-import { buildMessage, parseSaved, titleOf, verdictOf } from '../src/logic/request.ts';
+import { findSymptom, ITEMS, RISKY_FIRST } from '../src/logic/catalog.ts';
+import { buildMessage, parseSaved, photosInMessage, titleOf, verdictOf, type RepairRequest } from '../src/logic/request.ts';
 import { askMessage, compareQuotes, parsePrice, unknowns } from '../src/logic/quotes.ts';
 import { parseReading } from '../src/logic/reading.ts';
+import { BLOCKED, createSaver, NO_PHOTOS, NO_ROOM, PHOTOS, REQUEST } from '../src/logic/saver.ts';
 import { REPAIR_PRICE_GUIDES } from '../src/data/repairPriceGuides.ts';
 
 const q = (name: string, price: number, parts: boolean | null = true, trip: boolean | null = true, warranty: number | null = 6) =>
@@ -18,7 +19,8 @@ test('위험한 고장은 먼저 할 일이 있고, 직접 해 보라고 하지 
       assert.ok(!s.guide || REPAIR_PRICE_GUIDES[s.guide], `${at} 참고값`);
       // 물이 새면 밸브보다 젖은 전기가 먼저
       if (s.key === 'leak') assert.match(s.first![0], /차단기부터/, at);
-      if (s.verdict === 'call') assert.ok(s.first?.length && !s.checks, at);
+      // 위험하거나 물이 새면 남은 질문보다 할 일이 먼저 나옴
+      if (s.key === 'leak' || s.verdict === 'call') assert.ok(s.gate && s.first?.length && !s.checks, at);
       if (s.verdict === 'try') assert.ok(s.checks?.length, at);
     }
   }
@@ -34,14 +36,72 @@ test('보낼 글에는 답한 것만 들어감', () => {
   const plain = buildMessage({ ...a, place: '다른 곳', since: '잘 모르겠어요', photoCount: 0 });
   assert.doesNotMatch(plain, /다른 곳|모르겠|사진/);
   assert.equal(titleOf(a), '주방 수전 · 물이 새요');
+  assert.deepEqual([photosInMessage(m), photosInMessage(plain)], [2, 0]);
 });
 
-test('사진에서 위험이 보이면 직접 확인을 권하지 않음', () => {
+test('무엇이 고장 났는지 글에 적힘', () => {
+  const say = (item: string, symptom: string, what?: string, place = '욕실') => buildMessage({ item, symptom, what, place, since: '오늘', photoCount: 0 }).split('\n')[0];
+  assert.equal(say('drain', 'clog'), '안녕하세요. 욕실 변기 수리 문의드립니다.');
+  assert.equal(say('drain', 'drain'), '안녕하세요. 욕실 배수구 수리 문의드립니다.');
+  assert.equal(say('other', 'broken', '신발장 문', '현관'), '안녕하세요. 현관 신발장 문 수리 문의드립니다.');
+  assert.equal(say('other', 'broken'), '안녕하세요. 욕실 수리 문의드립니다.');
+  assert.equal(say('other', 'broken', '', '다른 곳'), '안녕하세요. 집수리 문의드립니다.');
+  assert.equal(titleOf({ item: 'other', symptom: 'broken', place: '다른 곳' }), '집수리 · 부서졌어요');
+});
+
+test('사진에서 위험이 보이면 할 일부터 알리고 직접 확인을 권하지 않음', () => {
   const r = { item: 'door', symptom: 'noise', reading: { suspect: '', seen: [], unsure: [], risky: true } };
-  assert.equal(verdictOf(r)?.verdict, 'hire');
-  assert.equal(verdictOf(r)?.checks, undefined);
-  assert.equal(verdictOf({ ...r, symptom: 'close' })?.checks, undefined);
+  const v = verdictOf(r);
+  assert.deepEqual([v?.verdict, v?.checks, v?.first], ['call', undefined, RISKY_FIRST]);
+  // 증상에 할 일이 이미 있으면 그것을 씀
+  assert.equal(verdictOf({ ...r, item: 'faucet', symptom: 'leak' })?.first, findSymptom('faucet', 'leak')?.first);
   assert.equal(verdictOf({ item: 'door', symptom: 'noise' })?.verdict, 'try');
+});
+
+/** 자리가 정해진 저장소. 넘치면 브라우저처럼 오류를 냄 */
+function box(room: number) {
+  const saved = new Map<string, string>();
+  const state = { room, error: 'QuotaExceededError', problem: '' };
+  const storage = {
+    setItem: async (k: string, v: string) => {
+      const used = [...saved].reduce((n, [key, x]) => n + (key === k ? 0 : x.length), v.length);
+      if (used > state.room) throw new Error(state.error);
+      saved.set(k, v);
+    },
+    removeItem: async (k: string) => void saved.delete(k),
+  };
+  const list = new Map<string, RepairRequest>();
+  const saver = createSaver(storage, (id) => list.get(id), (p) => { state.problem = p; });
+  const make = (id: string, photo = 0) => {
+    const r: RepairRequest = { id, createdAt: 1, item: 'faucet', symptom: 'leak', place: '', since: '', message: 'm', status: 'made', quotes: [], photos: photo ? ['x'.repeat(photo)] : [] };
+    list.set(id, r);
+    return r;
+  };
+  return { saved, state, saver, make, drop: (id: string) => { list.delete(id); return saver.remove(id); } };
+}
+
+test('저장하지 못한 것은 기억했다가 자리가 나면 다시 저장함', async () => {
+  const b = box(1200);
+  await b.saver.add(b.make('a', 700));
+  await b.saver.add(b.make('b', 700));
+  assert.equal(b.state.problem, NO_PHOTOS);
+  // 다른 요청서가 잘 저장돼도 알림은 남음
+  await b.saver.update('a');
+  assert.equal(b.state.problem, NO_PHOTOS);
+  await b.drop('a');
+  assert.deepEqual([b.state.problem, b.saved.has(PHOTOS + 'b'), b.saved.has(REQUEST + 'a')], ['', true, false]);
+});
+
+test('글도 저장하지 못하면 알리고, 막힌 저장소에서는 지우라고 하지 않음', async () => {
+  const b = box(10);
+  await b.saver.add(b.make('a'));
+  assert.equal(b.state.problem, NO_ROOM);
+  b.state.error = 'SecurityError: denied';
+  await b.saver.update('a');
+  assert.equal(b.state.problem, BLOCKED);
+  b.state.room = 1000;
+  await b.saver.retry();
+  assert.deepEqual([b.state.problem, b.saved.has(REQUEST + 'a')], ['', true]);
 });
 
 test('견적 비교는 낮은 금액과 빠진 것을 함께 말함', () => {
@@ -68,12 +128,16 @@ test('손상된 저장 기록은 버리고 나머지는 살림', () => {
   assert.equal(parseSaved('{깨짐'), null);
   for (const bad of [null, {}, { id: 2 }, { ...ok, symptom: '없음' }]) assert.equal(read(bad), null);
   assert.deepEqual(read(ok, '["data:a"]')?.photos, ['data:a']);
+  assert.equal(read({ ...ok, reading: { suspect: '', seen: [{}], unsure: [] } })?.reading, undefined);
   const half = read({ ...ok, quotes: [{}, q('A', 8)], reading: {} }, '깨짐');
   assert.deepEqual([half?.quotes.length, half?.reading, half?.photos], [1, undefined, []]);
 });
 
 test('금액은 만 원으로 읽고, 원으로 적은 것은 바꿈', () => {
-  assert.deepEqual(['15', '15.5', '150,000', '150000', '1.2.3', '', '0'].map(parsePrice), [15, 15.5, 15, 15, 0, 0, 0]);
+  assert.deepEqual(['15', '15.5', '150,000', '150000', '15만 원', '15만', '9,000원', '154,900', '154500'].map(parsePrice), [15, 15.5, 15, 15, 15, 15, 0.9, 15.49, 15.45]);
+  // 하나로 읽을 수 없으면 짐작하지 않음
+  assert.deepEqual(['10만5천', '8~10', '1.2.3', '-5', '15만 원쯤', '', '0'].map(parsePrice), [0, 0, 0, 0, 0, 0, 0]);
+  assert.match(compareQuotes([q('A', 15.49), q('B', 15.45)]), /B, 15.45만 원/);
 });
 
 test('사진 분석 답: 앞뒤 글은 버리고, 못 찾았거나 형식이 깨지면 오류', () => {

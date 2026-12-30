@@ -1,12 +1,14 @@
 import React, { useState } from 'react';
 import { Image, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import { Choices } from '../components/Choices';
 import { Quotes } from '../components/Quotes';
 import { Screen, useReady } from '../components/Screen';
-import { Button, Tap, TextButton } from '../components/Tap';
+import { Button, TextButton } from '../components/Tap';
+import { Title } from '../components/Title';
 import { useRequests } from '../context/RequestsContext';
 import { REPAIR_PRICE_GUIDES } from '../data/repairPriceGuides';
-import { titleOf, verdictOf, type RepairRequest, type Status } from '../logic/request';
+import { buildMessage, photosInMessage, titleOf, verdictOf, type RepairRequest, type Status } from '../logic/request';
 import { copyText, shareRequest } from '../services/send';
 import { theme } from '../theme';
 
@@ -44,7 +46,7 @@ export default function RequestScreen() {
     <Screen name="요청서" root problem={problem}>
       {ready && requests && (
         <>
-          <Text role="heading" aria-level={1} style={[styles.title, { marginBottom: 12 }]}>요청서를 찾지 못했습니다</Text>
+          <Title style={{ marginBottom: 12 }}>요청서를 찾지 못했습니다</Title>
           <Text style={[styles.body, { marginBottom: 28 }]}>요청서는 만든 기기에만 저장됩니다. 지웠거나 다른 기기에서 만든 요청서는 열 수 없습니다.</Text>
           <Button title="처음으로" onPress={() => router.replace('/')} />
         </>
@@ -60,6 +62,10 @@ function Detail({ request: r, failed, problem }: { request: RepairRequest; faile
   const [asking, setAsking] = useState(false);
   const v = verdictOf(r)!;
   const guide = REPAIR_PRICE_GUIDES[v.guide ?? ''];
+  const original = buildMessage({ ...r, photoCount: r.photos.length }, r.reading);
+  const empty = !r.message.trim();
+  // 사진을 저장하지 못한 채 다시 열면 글에만 사진이 남음
+  const lost = photosInMessage(r.message) > r.photos.length;
 
   const copy = async (text: string) => {
     try {
@@ -73,6 +79,7 @@ function Detail({ request: r, failed, problem }: { request: RepairRequest; faile
     try {
       const result = await shareRequest(r.message, r.photos);
       if (result === 'copied') setSaid('이 브라우저에서는 공유할 수 없어 글을 복사했습니다. 사진은 따로 보내 주세요.');
+      if (result === 'unknown') setSaid(`보냈으면 아래 진행 상태에서 「보냄」을 골라 주세요.${r.photos.length ? ' 사진은 따로 보내 주세요.' : ''}`);
       if (result === 'shared' || result === 'textOnly') {
         setSaid(result === 'textOnly' && r.photos.length ? '글만 보냈습니다. 사진은 따로 보내 주세요.' : '');
         if (r.status === 'made') update(r.id, { status: 'sent' });
@@ -85,7 +92,7 @@ function Detail({ request: r, failed, problem }: { request: RepairRequest; faile
   return (
     <Screen name={titleOf(r)} problem={problem}>
       <Text style={styles.name}>{titleOf(r)}</Text>
-      <Text role="heading" aria-level={1} style={styles.title}>{v.headline}</Text>
+      <Title>{v.headline}</Title>
       <Text style={styles.cause}>{v.cause}</Text>
       {!!failed && <Text role="alert" style={styles.warn}>{failed} 답하신 내용으로 요청서를 만들었습니다.</Text>}
 
@@ -110,16 +117,18 @@ function Detail({ request: r, failed, problem }: { request: RepairRequest; faile
             style={[styles.messageText, styles.messageInput]}
           />
         </View>
+        {lost && <Text role="alert" style={styles.warn}>글에는 사진이 있다고 적혀 있지만 저장된 사진이 모자랍니다. 사진을 따로 보내거나 글을 고쳐 주세요.</Text>}
         {!!r.photos.length && (
           <View style={styles.photos}>
             {r.photos.map((uri, i) => <Image key={i} source={{ uri }} style={styles.photo} accessibilityLabel={`보낼 사진 ${i + 1}`} />)}
           </View>
         )}
         <View style={styles.actions}>
-          <View style={{ flex: 1 }}><Button title="보내기" onPress={() => void share()} /></View>
-          <TextButton title="글만 복사" onPress={() => void copy(r.message)} />
+          <View style={{ flex: 1 }}><Button title="보내기" disabled={empty} onPress={() => void share()} /></View>
+          <TextButton title="글만 복사" disabled={empty} onPress={() => void copy(r.message)} />
         </View>
         <Text role="status" style={styles.said}>{said}</Text>
+        {r.message !== original && <TextButton title="처음 글로 되돌리기" onPress={() => update(r.id, { message: original })} />}
       </Section>
 
       <Section title="받은 견적">
@@ -143,13 +152,7 @@ function Detail({ request: r, failed, problem }: { request: RepairRequest; faile
       )}
 
       <Section title="진행 상태">
-        <View style={styles.status} role="radiogroup" aria-label="진행 상태">
-          {STATUS.map((s) => (
-            <Tap key={s.value} role="radio" aria-checked={s.value === r.status} style={styles.state} onPress={() => update(r.id, { status: s.value })}>
-              <Text style={[styles.stateText, s.value === r.status && styles.stateOn]}>{s.label}</Text>
-            </Tap>
-          ))}
-        </View>
+        <Choices label="진행 상태" options={STATUS} value={r.status} onChange={(status) => update(r.id, { status })} />
       </Section>
 
       <View style={styles.end}>
@@ -169,7 +172,6 @@ function Detail({ request: r, failed, problem }: { request: RepairRequest; faile
 
 const styles = StyleSheet.create({
   name: { ...theme.type.small, color: theme.colors.sub, marginBottom: 6 },
-  title: { ...theme.type.title, color: theme.colors.ink },
   cause: { ...theme.type.body, color: theme.colors.sub, marginTop: 8 },
   warn: { ...theme.type.small, color: theme.colors.danger, marginTop: 14 },
   section: { marginTop: 40 },
@@ -187,9 +189,5 @@ const styles = StyleSheet.create({
   photo: { width: 96, height: 96, borderRadius: theme.radius },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 24, marginTop: 14 },
   said: { ...theme.type.small, color: theme.colors.sub, minHeight: 22, marginTop: 8 },
-  status: { flexDirection: 'row', columnGap: 24, flexWrap: 'wrap' },
-  state: { minHeight: 44, minWidth: 32, justifyContent: 'center' },
-  stateText: { ...theme.type.body, color: theme.colors.sub, borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  stateOn: { color: theme.colors.accent, fontWeight: '700', borderBottomColor: theme.colors.accent },
   end: { marginTop: 48, paddingTop: 12, borderTopWidth: 1, borderTopColor: theme.colors.line },
 });

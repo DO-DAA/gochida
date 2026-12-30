@@ -1,4 +1,4 @@
-import { findItem, findSymptom } from './catalog.ts';
+import { findItem, findSymptom, RISKY_FIRST } from './catalog.ts';
 
 /** 사진을 본 AI가 덧붙인 내용. 사진을 보지 않았으면 요청에 이 값이 없음 */
 export interface PhotoReading {
@@ -28,6 +28,8 @@ export interface RepairRequest {
   createdAt: number;
   item: string;
   symptom: string;
+  /** 「그 밖의 고장」에서 직접 적은 물건 이름 */
+  what?: string;
   place: string;
   since: string;
   photos: string[];
@@ -40,6 +42,7 @@ export interface RepairRequest {
 export interface Answers {
   item: string;
   symptom: string;
+  what?: string;
   place: string;
   since: string;
   photoCount: number;
@@ -51,27 +54,31 @@ const SINCE_TEXT: Record<string, string> = {
   '한 달 넘었어요': '한 달 넘게',
 };
 
+type Named = Pick<RepairRequest, 'item' | 'symptom' | 'place' | 'what'>;
+
+/** 고장 난 곳. 예: 주방 수전. 물건도 장소도 모르면 빈 글 */
+function whereOf(r: Named): string {
+  const noun = r.what || (findSymptom(r.item, r.symptom)?.noun ?? findItem(r.item)?.noun ?? '');
+  return [r.place === '다른 곳' ? '' : r.place, noun].filter(Boolean).join(' ');
+}
+
 /** 요청서 제목. 예: 주방 수전 · 물이 새요 */
-export function titleOf(r: Pick<RepairRequest, 'item' | 'symptom' | 'place'>): string {
-  const item = findItem(r.item);
-  const symptom = findSymptom(r.item, r.symptom);
-  const place = r.place && r.place !== '다른 곳' ? r.place + ' ' : '';
-  return `${place}${item?.noun ?? '집수리'} · ${symptom?.label ?? '확인 필요'}`;
+export function titleOf(r: Named): string {
+  return `${whereOf(r) || '집수리'} · ${findSymptom(r.item, r.symptom)?.label ?? '확인 필요'}`;
 }
 
 /** 기사에게 보낼 글. 답하지 않은 것은 쓰지 않음 */
 export function buildMessage(a: Answers, reading?: PhotoReading): string {
-  const item = findItem(a.item);
   const symptom = findSymptom(a.item, a.symptom);
+  const where = whereOf(a);
   const since = SINCE_TEXT[a.since];
-  const place = a.place && a.place !== '다른 곳' ? a.place + ' ' : '';
   const facts = [
     `· 증상: ${symptom?.label ?? '확인 필요'}${since ? ` (${since})` : ''}`,
     reading?.suspect ? `· 의심되는 곳: ${reading.suspect}` : '',
     a.photoCount > 0 ? `· 사진: ${a.photoCount}장 보냅니다` : '',
   ].filter(Boolean);
   return [
-    `안녕하세요. ${place}${item?.noun ?? '집수리'} 수리 문의드립니다.`,
+    `안녕하세요. ${where ? `${where} 수리` : '집수리'} 문의드립니다.`,
     '',
     ...facts,
     '',
@@ -83,12 +90,19 @@ export function buildMessage(a: Answers, reading?: PhotoReading): string {
   ].join('\n');
 }
 
+/** 보낼 글에 적힌 사진 수. 저장하지 못해 사라진 사진이 있는지 볼 때 씀 */
+export const photosInMessage = (message: string) => Number(/사진: (\d+)장/.exec(message)?.[1] ?? 0);
+
 /** 결론. 사진에서 위험이 보이면 답보다 사진을 따름 */
 export function verdictOf(r: Pick<RepairRequest, 'item' | 'symptom' | 'reading'>) {
   const s = findSymptom(r.item, r.symptom);
   if (!s) return null;
   if (r.reading?.risky && s.verdict !== 'call') {
-    return { ...s, verdict: 'hire' as const, headline: '직접 하지 말고 맡기세요', checks: undefined };
+    return {
+      ...s, verdict: 'call' as const, headline: '손대지 말고 기사를 부르세요', checks: undefined,
+      cause: 'AI가 사진에서 위험해 보이는 곳을 찾았습니다. 틀릴 수 있으니 기사에게 꼭 확인받으세요.',
+      first: s.first ?? RISKY_FIRST,
+    };
   }
   return s;
 }
@@ -98,7 +112,7 @@ const isQuote = (q: any): q is Quote =>
   !!q && typeof q.id === 'string' && typeof q.name === 'string' && typeof q.price === 'number' &&
   yesNoOrUnknown(q.parts) && yesNoOrUnknown(q.trip) && (q.warranty === null || typeof q.warranty === 'number');
 const isReading = (r: any): r is PhotoReading =>
-  !!r && typeof r.suspect === 'string' && Array.isArray(r.seen) && Array.isArray(r.unsure);
+  !!r && typeof r.suspect === 'string' && [r.seen, r.unsure].every((list) => Array.isArray(list) && list.every((x) => typeof x === 'string'));
 
 const parse = (raw: string | null): any => {
   try {
@@ -117,6 +131,7 @@ export function parseSaved(raw: string | null, rawPhotos: string | null = null):
   return {
     ...r,
     place: String(r.place ?? ''),
+    what: typeof r.what === 'string' ? r.what : undefined,
     photos: Array.isArray(photos) ? photos.filter((p) => typeof p === 'string') : [],
     quotes: Array.isArray(r.quotes) ? r.quotes.filter(isQuote) : [],
     reading: isReading(r.reading) ? r.reading : undefined,

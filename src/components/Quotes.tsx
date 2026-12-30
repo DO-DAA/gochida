@@ -3,6 +3,7 @@ import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { theme } from '../theme';
 import { askMessage, compareQuotes, extras, parsePrice, unknowns, won } from '../logic/quotes';
 import type { Quote } from '../logic/request';
+import { Choices } from './Choices';
 import { Button, Tap, TextButton } from './Tap';
 
 const YES_NO = [{ value: true, label: '포함' }, { value: false, label: '따로' }, { value: null, label: '모름' }] as const;
@@ -10,15 +11,9 @@ const MONTHS = [{ value: 0, label: '없음' }, { value: 3, label: '3개월' }, {
 
 function Pick<T extends boolean | number | null>({ label, options, value, onChange }: { label: string; options: readonly { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
   return (
-    <View style={styles.pick} role="radiogroup" aria-label={label}>
+    <View style={styles.pick}>
       <Text style={styles.pickLabel}>{label}</Text>
-      <View style={styles.pickOptions}>
-        {options.map((o) => (
-          <Tap key={o.label} role="radio" aria-checked={o.value === value} onPress={() => onChange(o.value)} style={styles.choice}>
-            <Text style={[styles.choiceText, o.value === value && styles.chosenText]}>{o.label}</Text>
-          </Tap>
-        ))}
-      </View>
+      <Choices label={label} options={options} value={value} onChange={onChange} />
     </View>
   );
 }
@@ -37,7 +32,8 @@ function QuoteForm({ quote, onSave, onRemove, onCancel }: { quote?: Quote; onSav
       <View style={styles.priceRow}>
         <TextInput
           value={price}
-          onChangeText={(t) => setPrice(t.replace(/[^\d.,]/g, '').slice(0, 12))}
+          onChangeText={setPrice}
+          maxLength={14}
           placeholder="금액"
           aria-label="금액(만 원)"
           placeholderTextColor={theme.colors.sub}
@@ -46,7 +42,7 @@ function QuoteForm({ quote, onSave, onRemove, onCancel }: { quote?: Quote; onSav
         />
         <Text style={styles.unit}>만 원</Text>
       </View>
-      <Text role="status" style={styles.read}>{!price ? '' : amount ? won(amount) : '금액을 숫자로 적어 주세요.'}</Text>
+      <Text role="status" style={styles.read}>{!price ? '' : amount ? won(amount) : '금액 하나를 숫자로 적어 주세요. 예: 15 또는 150,000'}</Text>
       <Pick label="부품값" options={YES_NO} value={parts} onChange={setParts} />
       <Pick label="출장비" options={YES_NO} value={trip} onChange={setTrip} />
       <Pick label="보증 기간" options={MONTHS} value={warranty} onChange={setWarranty} />
@@ -89,8 +85,8 @@ export function Quotes({ quotes, onChange, onCopy }: { quotes: Quote[]; onChange
         <View key={q.id} style={styles.quote}>
           <Tap disabled={editing !== null} onPress={() => setEditing(q.id)} aria-label={`${q.name} 견적 고치기`}>
             <View style={styles.quoteHead}>
-              <Text style={[styles.name, { flex: 1 }]}>{q.name}</Text>
-              <Text style={styles.name}>{won(q.price)}</Text>
+              <Text style={[styles.name, { flex: 1, minWidth: 0 }]}>{q.name}</Text>
+              <Text style={[styles.name, { flexShrink: 0 }]}>{won(q.price)}</Text>
             </View>
             <Text style={styles.detail}>{describe(q)}</Text>
           </Tap>
@@ -117,9 +113,5 @@ const styles = StyleSheet.create({
   unit: { ...theme.type.body, color: theme.colors.ink },
   pick: { marginTop: 8 },
   pickLabel: { ...theme.type.small, color: theme.colors.sub },
-  pickOptions: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 20 },
-  choice: { minHeight: 44, minWidth: 32, justifyContent: 'center' },
-  choiceText: { ...theme.type.body, color: theme.colors.sub, borderBottomWidth: 2, borderBottomColor: 'transparent' },
-  chosenText: { color: theme.colors.accent, fontWeight: '700', borderBottomColor: theme.colors.accent },
   formActions: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
 });

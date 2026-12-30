@@ -12,7 +12,7 @@ export function extras(q: Quote): string[] {
   return [q.parts === false && '부품값', q.trip === false && '출장비'].filter((x): x is string => !!x);
 }
 
-export const won = (price: number) => `${price.toLocaleString('ko-KR')}만 원`;
+export const won = (price: number) => `${price.toLocaleString('ko-KR', { maximumFractionDigits: 4 })}만 원`;
 
 /** 받침이 있으면 앞 조사, 없으면 뒤 조사. 한글로 끝나지 않으면 「은(는)」처럼 둘 다 씀 */
 function particle(word: string, withFinal: string, without: string): string {
@@ -47,12 +47,17 @@ export function compareQuotes(quotes: Quote[]): string {
   return `가장 낮은 금액이 ${won(lowest)}으로 같습니다. ${each.join(' ') || '보증 기간과 오는 날을 비교하세요.'}`;
 }
 
-/** 적은 금액을 만 원 단위로 읽음. 「150,000」처럼 원으로 적었으면 만 원으로 바꿈. 읽지 못하면 0 */
+/**
+ * 적은 금액을 만 원 단위로 읽음. 「150,000」처럼 원으로 적었으면 만 원으로 바꿈.
+ * 「10만5천」이나 「8~10」처럼 하나로 읽을 수 없으면 0. 짐작해서 다른 금액을 저장하지 않음
+ */
 export function parsePrice(text: string): number {
-  const n = Number(text.replace(/[,\s]/g, ''));
+  const found = /^([\d,.]+)(만원?|원)?$/.exec(text.replace(/\s/g, ''));
+  const n = Number(found?.[1].replace(/,/g, ''));
   if (!Number.isFinite(n) || n <= 0) return 0;
-  // 집수리 한 건이 1억 원(1만 만 원)을 넘지 않으므로 그 이상은 원 단위로 봄
-  return Math.round((n >= 10000 ? n / 10000 : n) * 10) / 10;
+  // 집수리 한 건이 1억 원(1만 만 원)을 넘지 않으므로 단위 없이 그 이상이면 원 단위로 봄
+  const inWon = found?.[2] === '원' || (!found?.[2] && n >= 10000);
+  return Math.round(inWon ? n : n * 10000) / 10000;
 }
 
 /** 빠진 답을 묻는 글 */

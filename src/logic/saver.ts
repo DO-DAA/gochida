@@ -1,0 +1,94 @@
+import type { RepairRequest } from './request.ts';
+
+/**
+ * 요청서마다 따로, 사진도 따로 저장함.
+ * 한 건이 저장되지 않아도 나머지가 남고, 탭 두 개에서 서로 다른 요청서를 고쳐도 덮어쓰지 않음
+ */
+export const REQUEST = 'gochida.request.';
+export const PHOTOS = 'gochida.photos.';
+
+export const NO_PHOTOS = '저장 공간이 부족해 사진은 저장하지 못했습니다. 화면을 닫기 전에 보내 주세요.';
+export const NO_ROOM = '저장 공간이 부족해 저장하지 못했습니다. 글을 복사해 두거나 지난 요청서를 지워 주세요.';
+export const BLOCKED = '이 브라우저에서는 저장할 수 없습니다. 화면을 닫기 전에 글을 복사해 두세요.';
+export const NOT_REMOVED = '지우지 못했습니다. 다시 해 주세요.';
+
+interface Storage {
+  setItem(key: string, value: string): Promise<void>;
+  removeItem(key: string): Promise<void>;
+}
+
+/** 자리가 모자란 것과 저장이 막힌 것을 나눔. 막혔을 때 지난 요청서를 지우라고 하면 헛일이 됨 */
+const isFull = (e: unknown) => /quota|full|space|exceed/i.test(e instanceof Error ? `${e.name} ${e.message}` : String(e));
+
+/**
+ * 저장하지 못한 것을 기억했다가 다음 저장이나 삭제 뒤에 다시 저장함.
+ * 알림은 못 한 것이 하나도 없을 때만 지움
+ */
+export function createSaver(storage: Storage, find: (id: string) => RepairRequest | undefined, report: (problem: string) => void) {
+  const texts = new Set<string>();
+  const photos = new Set<string>();
+  let queue: Promise<void> = Promise.resolve();
+  let blocked = false;
+
+  const put = async (key: string, value: unknown) => {
+    try {
+      await storage.setItem(key, JSON.stringify(value));
+      return true;
+    } catch (e) {
+      blocked = !isFull(e);
+      return false;
+    }
+  };
+
+  const flush = async () => {
+    blocked = false;
+    // 글과 견적 먼저. 자리가 모자라면 이 요청서의 사진을 지우고 다시 저장함
+    for (const id of [...texts]) {
+      texts.delete(id);
+      const request = find(id);
+      if (!request) continue;
+      const { photos: own, ...rest } = request;
+      if (await put(REQUEST + id, rest)) continue;
+      await storage.removeItem(PHOTOS + id).catch(() => {});
+      if (own.length) photos.add(id);
+      if (!(await put(REQUEST + id, rest))) texts.add(id);
+    }
+    for (const id of [...photos]) {
+      const request = find(id);
+      if (!request || (await put(PHOTOS + id, request.photos))) photos.delete(id);
+    }
+    report(!texts.size && !photos.size ? '' : blocked ? BLOCKED : texts.size ? NO_ROOM : NO_PHOTOS);
+  };
+
+  // 저장과 삭제를 한 줄로 세움. 지운 요청서가 늦게 끝난 저장으로 되살아나지 않게 함
+  const run = (job: () => Promise<void> = async () => {}) => {
+    queue = queue.then(job).then(flush);
+    return queue;
+  };
+
+  return {
+    add: (r: RepairRequest) => {
+      texts.add(r.id);
+      if (r.photos.length) photos.add(r.id);
+      return run();
+    },
+    update: (id: string) => {
+      texts.add(id);
+      return run();
+    },
+    /** 저장하지 못한 것이 남아 있으면 다시 해 봄 */
+    retry: () => (texts.size || photos.size ? run() : queue),
+    remove: async (id: string) => {
+      let failed = false;
+      await run(async () => {
+        try {
+          await storage.removeItem(REQUEST + id);
+          await storage.removeItem(PHOTOS + id);
+        } catch {
+          failed = true;
+        }
+      });
+      if (failed) report(NOT_REMOVED);
+    },
+  };
+}

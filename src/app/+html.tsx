@@ -10,6 +10,7 @@ body,body *{font-family:"Pretendard Variable",Pretendard,-apple-system,"Apple SD
 [role="heading"]{text-wrap:balance}
 :focus-visible{outline:2px solid #3F4FDB;outline-offset:3px;border-radius:3px}
 textarea,input{outline-offset:0!important}
+h1:focus-visible{outline:none}
 `;
 
 /** 웹 전용 바깥 틀. 언어 · 글꼴 · 한국어 줄바꿈 · 초점 표시 */
