@@ -32,6 +32,12 @@ function Question({ title, hint, options, onPick }: { title: string; hint?: stri
   );
 }
 
+/** 답을 고치러 앞 질문에 다녀와도 고른 사진이 남게 함. 요청서를 만들면 비움 */
+const draft = { of: '', photos: [] as Picked[] };
+
+/** 답이 쌓이는 순서. 새로 고친 뒤처럼 앞 화면이 없을 때 뒤에서부터 하나씩 뺌 */
+const ORDER = ['since', 'place', 'safe', 'symptom'] as const;
+
 const plain = (list: readonly string[]) => list.map((label) => ({ key: label, label }));
 
 /** 답이 주소에 쌓이고, 아직 없는 답이 곧 지금 질문. 뒤로 가기가 앞 질문으로 감 */
@@ -41,9 +47,14 @@ export default function NewRequest() {
   const { add } = useRequests();
   const item = findItem(params.item ?? '');
   const symptom = findSymptom(params.item ?? '', params.symptom ?? '');
-  const [photos, setPhotos] = useState<Picked[]>([]);
+  const of = `${params.item}/${params.symptom}`;
+  const [photos, setPhotos] = useState<Picked[]>(() => (draft.of === of ? draft.photos : []));
   const [notice, setNotice] = useState('');
   const [reading, setReading] = useState(false);
+
+  useEffect(() => {
+    if (photos.length || draft.of === of) Object.assign(draft, { of, photos });
+  }, [of, photos]);
 
   // 없는 고장이 적힌 주소로 들어오면 첫 질문으로 보냄
   useEffect(() => {
@@ -51,19 +62,26 @@ export default function NewRequest() {
   }, [ready, item]);
   if (!ready || !item) return <Screen name="요청서 만들기">{null}</Screen>;
 
+  const back = () => {
+    if (router.canGoBack()) return router.back();
+    const last = ORDER.find((k) => params[k]);
+    if (!last) return router.replace('/');
+    const { [last]: _, ...rest } = params;
+    return router.replace({ pathname: '/new', params: rest });
+  };
   const next = (answer: Params) => router.push({ pathname: '/new', params: { ...params, ...answer } });
 
   if (!symptom) {
     return (
-      <Screen name={item.label} right={<Level step={0} total={TOTAL} />}>
+      <Screen name={item.label} onBack={back} right={<Level step={0} total={TOTAL} />}>
         <Question title="어떤 상태인가요?" options={item.symptoms} onPick={(key) => next({ symptom: key })} />
       </Screen>
     );
   }
 
-  if (symptom.emergency && !params.safe) {
+  if (symptom.emergency && (!params.safe || symptom.reportOnly)) {
     return (
-      <Screen name="먼저 할 일">
+      <Screen name="먼저 할 일" onBack={back}>
         <View style={styles.danger}>
           <Text role="heading" aria-level={1} style={styles.title}>{symptom.headline}</Text>
           {symptom.first?.map((line, i) => (
@@ -73,17 +91,19 @@ export default function NewRequest() {
             </View>
           ))}
         </View>
-        <Button title="119에 전화하기" onPress={() => void Linking.openURL('tel:119')} />
-        <View style={{ marginTop: 12 }}>
-          <TextButton title="이제 안전합니다. 요청서 만들기" onPress={() => next({ safe: '1' })} />
-        </View>
+        <Button title="밖으로 나온 뒤 119에 전화하기" onPress={() => void Linking.openURL('tel:119')} />
+        {!symptom.reportOnly && (
+          <View style={{ marginTop: 12 }}>
+            <TextButton title="이제 안전합니다. 요청서 만들기" onPress={() => next({ safe: '1' })} />
+          </View>
+        )}
       </Screen>
     );
   }
 
   if (!params.place) {
     return (
-      <Screen name="어디인가요" right={<Level step={1} total={TOTAL} />}>
+      <Screen name="어디인가요" onBack={back} right={<Level step={1} total={TOTAL} />}>
         <Question title="어디인가요?" options={plain(PLACES)} onPick={(place) => next({ place })} />
       </Screen>
     );
@@ -91,7 +111,7 @@ export default function NewRequest() {
 
   if (!params.since) {
     return (
-      <Screen name="언제부터인가요" right={<Level step={2} total={TOTAL} />}>
+      <Screen name="언제부터인가요" onBack={back} right={<Level step={2} total={TOTAL} />}>
         <Question title="언제부터 그랬나요?" options={plain(SINCE)} onPick={(since) => next({ since })} />
       </Screen>
     );
@@ -101,7 +121,8 @@ export default function NewRequest() {
     setNotice('');
     try {
       const picked = await pickPhotos(from, MAX_PHOTOS - photos.length);
-      setPhotos((prev) => [...prev, ...picked].slice(0, MAX_PHOTOS));
+      setPhotos((prev) => [...prev, ...picked.photos].slice(0, MAX_PHOTOS));
+      setNotice(picked.notice);
     } catch (e) {
       setNotice(e instanceof Error ? e.message : '사진을 불러오지 못했습니다.');
     }
@@ -127,15 +148,20 @@ export default function NewRequest() {
       ...answers, id, createdAt: Date.now(), photos: photos.map((p) => p.uri), status: 'made', quotes: [], reading: found,
       message: buildMessage({ ...answers, photoCount: photos.length }, found),
     });
+    Object.assign(draft, { of: '', photos: [] });
     // 만든 뒤에는 뒤로 가기가 질문이 아니라 첫 화면으로 가게 함
-    router.dismissAll();
-    router.push({ pathname: '/request', params: { id, ...(failed && { failed }) } });
+    const made = { pathname: '/request', params: { id, ...(failed && { failed }) } } as const;
+    if (router.canDismiss()) {
+      router.dismissAll();
+      router.push(made);
+    } else router.replace(made);
   };
 
   return (
-    <Screen name="사진" right={<Level step={photos.length ? TOTAL : 3} total={TOTAL} />}>
+    <Screen name="사진" onBack={back} right={<Level step={photos.length ? TOTAL : 3} total={TOTAL} />}>
       <Text role="heading" aria-level={1} style={styles.title}>사진이 있나요?</Text>
       <Text style={styles.hint}>찍을 곳: {symptom.photo}</Text>
+      {canReadPhotos && <Text style={styles.hint}>붙인 사진은 분석을 위해 Google로 보냅니다.</Text>}
       <View style={styles.photos}>
         {photos.map((p, i) => (
           <View key={p.uri.slice(-40) + i} style={styles.photo}>

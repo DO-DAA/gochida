@@ -1,7 +1,8 @@
 import { Platform, Share } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 
-export type Sent = 'shared' | 'copied' | 'cancelled';
+/** textOnly=글만 감. 사진이 있었으면 따로 보내야 함 */
+export type Sent = 'shared' | 'textOnly' | 'copied' | 'cancelled';
 
 const toFile = async (uri: string, i: number) => {
   const blob = await (await fetch(uri)).blob();
@@ -16,7 +17,7 @@ export async function copyText(text: string): Promise<void> {
 export async function shareRequest(text: string, photos: string[]): Promise<Sent> {
   if (Platform.OS !== 'web') {
     const result = await Share.share({ message: text });
-    return result.action === Share.dismissedAction ? 'cancelled' : 'shared';
+    return result.action === Share.dismissedAction ? 'cancelled' : 'textOnly';
   }
   if (!navigator.share) {
     await copyText(text);
@@ -24,9 +25,10 @@ export async function shareRequest(text: string, photos: string[]): Promise<Sent
   }
   const files = await Promise.all(photos.map(toFile));
   const withPhotos = { text, files };
+  const canSendPhotos = files.length > 0 && !!navigator.canShare?.(withPhotos);
   try {
-    await navigator.share(files.length && navigator.canShare?.(withPhotos) ? withPhotos : { text });
-    return 'shared';
+    await navigator.share(canSendPhotos ? withPhotos : { text });
+    return canSendPhotos ? 'shared' : 'textOnly';
   } catch (e) {
     if (e instanceof Error && e.name === 'AbortError') return 'cancelled';
     throw e;

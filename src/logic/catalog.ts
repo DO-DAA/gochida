@@ -27,6 +27,10 @@ export interface Symptom {
   photo: string;
   /** 질문을 멈추고 대피 · 신고부터 안내함 */
   emergency?: boolean;
+  /** 수리 기사가 아니라 신고로 끝나는 일. 요청서를 만들지 않음 */
+  reportOnly?: boolean;
+  /** repairPriceGuides의 key. 그 증상에 맞는 작업이 없으면 비움 */
+  guide?: string;
 }
 
 export interface Item {
@@ -35,24 +39,28 @@ export interface Item {
   icon: 'droplet' | 'wave' | 'tile' | 'window' | 'plug' | 'door' | 'roller' | 'more';
   /** 요청서에 쓰는 이름 */
   noun: string;
-  /** repairPriceGuides의 key. 맞는 참고값이 없으면 비움 */
-  guide?: string;
   symptoms: Symptom[];
 }
 
-const WATER_FIRST = [
-  '아래쪽 밸브를 잠그세요. 못 찾으면 수도 계량기 옆 밸브를 잠그세요.',
-  '젖은 곳 가까이에 콘센트가 있으면 만지지 말고 차단기부터 내리세요.',
-];
-const POWER_FIRST = [
-  '차단기를 내리고 다시 올리지 마세요.',
+// 안전 수칙 화면과 요청서가 같은 문장을 씀. 한쪽만 고쳐 서로 달라지지 않게 함
+/** 젖은 전기가 먼저, 물은 그다음 */
+const WET_POWER = '젖은 곳 가까이에 콘센트나 전기제품이 있으면 차단기부터 내리세요. 젖은 손으로, 또는 물을 밟은 채로 만지지 마세요.';
+const VALVE = '가까운 밸브를 잠그세요. 못 찾으면 수도 계량기 옆 밸브를 잠그세요.';
+export const WATER_FIRST = [WET_POWER, VALVE];
+export const POWER_FIRST = [
   '연기나 불꽃이 보이면 바로 나와서 119에 신고하세요.',
+  '보이지 않으면 차단기를 내리고 다시 올리지 마세요.',
+];
+export const GAS_FIRST = [
+  '가스 밸브를 잠그고 창문을 여세요.',
+  '라이터나 가스레인지를 켜지 말고, 전등과 환풍기 스위치도 만지지 마세요.',
+  '집 밖으로 나와서 119나 도시가스 회사에 신고하세요.',
 ];
 const NO_WIRES = '덮개를 열거나 전선을 만지는 일';
 
 export const ITEMS: Item[] = [
   {
-    key: 'faucet', label: '수전 · 싱크대', noun: '수전', icon: 'droplet', guide: 'faucet',
+    key: 'faucet', label: '수전 · 싱크대', noun: '수전', icon: 'droplet',
     symptoms: [
       {
         key: 'leak', label: '물이 새요', verdict: 'hire', headline: '밸브를 잠그고 수리를 맡기세요',
@@ -60,6 +68,7 @@ export const ITEMS: Item[] = [
         first: WATER_FIRST,
         avoid: ['벽 속 배관을 건드리는 일', '온수가 나오는 상태에서 분해하는 일'],
         photo: '물이 맺히는 곳과 아래쪽 연결 부분',
+        guide: 'faucet',
       },
       {
         key: 'weak', label: '물이 약하게 나와요', verdict: 'try', headline: '필터부터 확인해 보세요',
@@ -74,11 +83,12 @@ export const ITEMS: Item[] = [
         checks: ['손잡이 마개 안쪽 나사가 풀렸는지 보세요.'],
         avoid: ['밸브를 잠그지 않고 손잡이를 빼는 일'],
         photo: '손잡이 앞면과 제품 이름이 적힌 곳',
+        guide: 'faucet',
       },
     ],
   },
   {
-    key: 'drain', label: '변기 · 배수구', noun: '변기/배수구', icon: 'wave', guide: 'plumbing',
+    key: 'drain', label: '변기 · 배수구', noun: '변기/배수구', icon: 'wave',
     symptoms: [
       {
         key: 'clog', label: '막혔어요', verdict: 'try', headline: '한 번만 뚫어 보고, 안 되면 맡기세요',
@@ -86,11 +96,12 @@ export const ITEMS: Item[] = [
         checks: ['물을 더 내리지 말고 수위가 내려가는지 보세요.', '거름망을 빼서 걸린 것을 치우세요.', '압축기를 써도 그대로면 멈추고 맡기세요.'],
         avoid: ['서로 다른 세제를 섞어 붓는 일', '철사로 배관 안쪽을 긁는 일'],
         photo: '물이 찬 높이와 배수구 주변',
+        guide: 'plumbing',
       },
       {
         key: 'leak', label: '물이 새요', verdict: 'hire', headline: '물을 잠그고 수리를 맡기세요',
         cause: '바닥 연결부나 물탱크 부품이 닳은 경우가 많습니다.',
-        first: ['변기 옆 밸브를 잠그세요. 못 찾으면 수도 계량기 옆 밸브를 잠그세요.', '관리사무소에 알려 아랫집에 물이 새는지 확인하세요.'],
+        first: ['비데나 콘센트가 젖었으면 차단기부터 내리세요. 젖은 손으로, 또는 물을 밟은 채로 만지지 마세요.', '변기 옆 밸브를 잠그세요. 못 찾으면 수도 계량기 옆 밸브를 잠그세요.', '관리사무소에 알려 아랫집에 물이 새는지 확인하세요.'],
         avoid: ['변기를 직접 들어내는 일'],
         photo: '물이 고이는 바닥과 변기 옆면',
       },
@@ -112,7 +123,7 @@ export const ITEMS: Item[] = [
     ],
   },
   {
-    key: 'silicone', label: '타일 · 실리콘', noun: '타일/실리콘', icon: 'tile', guide: 'silicone',
+    key: 'silicone', label: '타일 · 실리콘', noun: '타일/실리콘', icon: 'tile',
     symptoms: [
       {
         key: 'mold', label: '곰팡이가 폈어요', verdict: 'try', headline: '닦아 보고, 안 지워지면 실리콘을 새로 바르세요',
@@ -120,6 +131,7 @@ export const ITEMS: Item[] = [
         checks: ['창문을 열고 곰팡이 제거제를 한 가지만 쓰세요.', '닦아도 검게 남으면 실리콘을 새로 쏴야 합니다.'],
         avoid: ['서로 다른 세제를 섞는 일', '문을 닫고 제거제를 쓰는 일'],
         photo: '곰팡이가 난 줄 전체',
+        guide: 'silicone',
       },
       {
         key: 'gap', label: '떨어지거나 벌어졌어요', verdict: 'hire', headline: '재시공을 맡기세요',
@@ -127,6 +139,7 @@ export const ITEMS: Item[] = [
         first: ['벌어진 틈에 물이 닿지 않게 해 두세요.'],
         avoid: ['오래된 실리콘 위에 덧바르는 일'],
         photo: '벌어진 곳과 주변 전체',
+        guide: 'silicone',
       },
       {
         key: 'tile', label: '타일이 깨졌어요', verdict: 'hire', headline: '부분 교체를 맡기세요',
@@ -138,13 +151,14 @@ export const ITEMS: Item[] = [
     ],
   },
   {
-    key: 'screen', label: '방충망 · 창문', noun: '창문', icon: 'window', guide: 'screen',
+    key: 'screen', label: '방충망 · 창문', noun: '창문', icon: 'window',
     symptoms: [
       {
         key: 'torn', label: '방충망이 찢어졌어요', verdict: 'hire', headline: '방충망 교체를 맡기세요',
         cause: '망이 삭았거나 걸려 찢어진 경우가 많습니다.',
         avoid: ['높은 층 바깥 창에서 방충망을 직접 떼는 일'],
         photo: '찢어진 곳과 창 전체, 줄자로 잰 가로 · 세로',
+        guide: 'screen',
       },
       {
         key: 'off', label: '방충망이 빠졌어요', verdict: 'hire', headline: '떨어지기 전에 맡기세요',
@@ -152,6 +166,7 @@ export const ITEMS: Item[] = [
         first: ['창밖으로 떨어지지 않게 창문을 닫아 두세요.'],
         avoid: ['높은 층에서 몸을 내밀고 다시 끼우는 일'],
         photo: '빠진 쪽 레일과 바퀴',
+        guide: 'screen',
       },
       {
         key: 'stuck', label: '잘 안 닫혀요', verdict: 'try', headline: '레일부터 닦아 보세요',
@@ -170,7 +185,7 @@ export const ITEMS: Item[] = [
     ],
   },
   {
-    key: 'electric', label: '조명 · 콘센트', noun: '전기', icon: 'plug', guide: 'electric',
+    key: 'electric', label: '조명 · 콘센트', noun: '전기', icon: 'plug',
     symptoms: [
       {
         key: 'dead', label: '불이 안 켜져요', verdict: 'try', headline: '전구와 차단기부터 확인하세요',
@@ -178,6 +193,7 @@ export const ITEMS: Item[] = [
         checks: ['같은 방의 다른 전등과 콘센트도 안 되는지 보세요.', '차단기가 내려갔으면 한 번만 올려 보세요. 다시 내려가면 멈추세요.', '차단기를 내리고 전구를 바꿔 끼워 보세요.'],
         avoid: [NO_WIRES],
         photo: '전등 전체와 스위치',
+        guide: 'electric',
       },
       {
         key: 'flicker', label: '깜빡여요', verdict: 'hire', headline: '점검과 교체를 맡기세요',
@@ -185,9 +201,10 @@ export const ITEMS: Item[] = [
         checks: ['깜빡이는 전등이 하나인지 여러 개인지 보세요. 여러 개면 꼭 알리세요.'],
         avoid: [NO_WIRES],
         photo: '전등 전체와 제품 이름이 적힌 곳',
+        guide: 'electric',
       },
       {
-        key: 'burnt', label: '탄 냄새가 나요', verdict: 'call', headline: '차단기를 내리고 바로 부르세요',
+        key: 'burnt', label: '탄 냄새가 나요', verdict: 'call', headline: '연기가 보이면 나오고, 아니면 차단기를 내리세요',
         cause: '접촉이 나쁜 곳에서 열이 나는 상태일 수 있습니다. 불이 날 수 있습니다.',
         first: POWER_FIRST,
         avoid: [NO_WIRES, '확인하려고 전원을 다시 켜는 일'],
@@ -204,7 +221,7 @@ export const ITEMS: Item[] = [
     ],
   },
   {
-    key: 'door', label: '문 · 도어락', noun: '문', icon: 'door', guide: 'door',
+    key: 'door', label: '문 · 도어락', noun: '문', icon: 'door',
     symptoms: [
       {
         key: 'lock', label: '도어락이 안 돼요', verdict: 'try', headline: '건전지부터 바꿔 보세요',
@@ -219,6 +236,7 @@ export const ITEMS: Item[] = [
         checks: ['경첩 나사가 튀어나왔는지 보세요. 풀렸으면 드라이버로 조여 보세요.'],
         avoid: ['문을 통째로 떼어 내는 일'],
         photo: '문과 문틀이 닿는 곳, 경첩',
+        guide: 'door',
       },
       {
         key: 'noise', label: '소리가 나요', verdict: 'try', headline: '경첩에 윤활제를 뿌려 보세요',
@@ -226,6 +244,7 @@ export const ITEMS: Item[] = [
         checks: ['경첩에 윤활제를 조금 뿌리고 문을 여러 번 움직이세요.', '나사가 풀렸으면 조이세요.'],
         avoid: ['식용유를 바르는 일'],
         photo: '소리가 나는 경첩',
+        guide: 'door',
       },
       {
         key: 'handle', label: '손잡이가 헐거워요', verdict: 'try', headline: '나사를 조여 보세요',
@@ -233,16 +252,17 @@ export const ITEMS: Item[] = [
         checks: ['손잡이 안쪽 나사를 드라이버로 조이세요.', '조여도 흔들리면 손잡이를 바꿔야 합니다.'],
         avoid: ['안에서 잠긴 채로 손잡이를 빼는 일'],
         photo: '손잡이 안팎과 문 두께',
+        guide: 'door',
       },
     ],
   },
   {
-    key: 'wall', label: '벽지 · 바닥', noun: '벽지/바닥', icon: 'roller', guide: 'wallpaper',
+    key: 'wall', label: '벽지 · 바닥', noun: '벽지/바닥', icon: 'roller',
     symptoms: [
       {
         key: 'wet', label: '젖었어요', verdict: 'call', headline: '물이 새는 곳부터 찾아야 합니다',
         cause: '윗집이나 벽 속 배관에서 물이 새는 상태일 수 있습니다.',
-        first: ['젖은 곳 가까이에 콘센트가 있으면 만지지 말고 차단기부터 내리세요.', '관리사무소와 윗집에 바로 알리고 젖은 곳을 날짜가 보이게 찍어 두세요.'],
+        first: [WET_POWER, '관리사무소와 윗집에 바로 알리고 젖은 곳을 날짜가 보이게 찍어 두세요.'],
         avoid: ['물이 새는 곳을 찾기 전에 도배부터 하는 일'],
         photo: '젖은 범위 전체와 천장',
       },
@@ -252,6 +272,7 @@ export const ITEMS: Item[] = [
         checks: ['만졌을 때 젖어 있으면 물이 새는지부터 확인하세요.', '가구를 벽에서 조금 떼고 창문을 자주 여세요.'],
         avoid: ['마른 곰팡이를 긁어 가루를 날리는 일'],
         photo: '곰팡이가 난 벽 전체',
+        guide: 'wallpaper',
       },
       {
         key: 'lift', label: '들뜨거나 찢어졌어요', verdict: 'hire', headline: '부분 보수를 맡기세요',
@@ -259,6 +280,7 @@ export const ITEMS: Item[] = [
         checks: ['남은 벽지나 장판이 있는지 찾아보세요. 있으면 보수가 쉽습니다.'],
         avoid: ['들뜬 곳을 칼로 넓게 잘라 내는 일'],
         photo: '들뜬 곳과 무늬가 보이는 벽',
+        guide: 'wallpaper',
       },
     ],
   },
@@ -281,17 +303,18 @@ export const ITEMS: Item[] = [
       {
         key: 'leak', label: '물이 새요', verdict: 'hire', headline: '물을 잠그고 수리를 맡기세요',
         cause: '물이 새는 곳에 따라 원인이 다릅니다.',
-        first: ['수도 계량기 옆 밸브를 잠그세요.', '젖은 곳 가까이에 콘센트가 있으면 만지지 말고 차단기부터 내리세요.'],
+        first: WATER_FIRST,
         avoid: ['벽이나 바닥을 직접 뜯는 일'],
         photo: '물이 나오는 곳과 젖은 범위',
       },
       {
         key: 'gas', label: '가스 냄새가 나요', verdict: 'call', headline: '창문을 열고 밖에서 신고하세요',
         cause: '가스가 새는 상태일 수 있습니다.',
-        first: ['가스 밸브를 잠그고 창문을 여세요.', '전등과 환풍기 스위치를 켜거나 끄지 마세요.', '집 밖으로 나와 119나 도시가스 회사에 신고하세요.'],
+        first: GAS_FIRST,
         avoid: ['불을 켜거나 스위치를 만지는 일', '집 안에서 전화하는 일'],
-        photo: '사진은 찍지 말고 먼저 나오세요',
+        photo: '',
         emergency: true,
+        reportOnly: true,
       },
     ],
   },

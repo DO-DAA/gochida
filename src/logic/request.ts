@@ -68,7 +68,7 @@ export function buildMessage(a: Answers, reading?: PhotoReading): string {
   const facts = [
     `· 증상: ${symptom?.label ?? '확인 필요'}${since ? ` (${since})` : ''}`,
     reading?.suspect ? `· 의심되는 곳: ${reading.suspect}` : '',
-    a.photoCount > 0 ? `· 사진: ${a.photoCount}장 함께 보냅니다` : '',
+    a.photoCount > 0 ? `· 사진: ${a.photoCount}장 보냅니다` : '',
   ].filter(Boolean);
   return [
     `안녕하세요. ${place}${item?.noun ?? '집수리'} 수리 문의드립니다.`,
@@ -87,24 +87,38 @@ export function buildMessage(a: Answers, reading?: PhotoReading): string {
 export function verdictOf(r: Pick<RepairRequest, 'item' | 'symptom' | 'reading'>) {
   const s = findSymptom(r.item, r.symptom);
   if (!s) return null;
-  if (r.reading?.risky && s.verdict === 'try') {
+  if (r.reading?.risky && s.verdict !== 'call') {
     return { ...s, verdict: 'hire' as const, headline: '직접 하지 말고 맡기세요', checks: undefined };
   }
   return s;
 }
 
-/** 저장된 글을 읽을 때 형식이 맞는 요청만 남김. 손상된 기록 하나가 전체를 막지 않게 함 */
-export function parseSaved(raw: string | null): RepairRequest[] {
-  if (!raw) return [];
-  let list: unknown;
+const yesNoOrUnknown = (v: unknown) => v === null || typeof v === 'boolean';
+const isQuote = (q: any): q is Quote =>
+  !!q && typeof q.id === 'string' && typeof q.name === 'string' && typeof q.price === 'number' &&
+  yesNoOrUnknown(q.parts) && yesNoOrUnknown(q.trip) && (q.warranty === null || typeof q.warranty === 'number');
+const isReading = (r: any): r is PhotoReading =>
+  !!r && typeof r.suspect === 'string' && Array.isArray(r.seen) && Array.isArray(r.unsure);
+
+const parse = (raw: string | null): any => {
   try {
-    list = JSON.parse(raw);
+    return JSON.parse(raw ?? 'null');
   } catch {
-    return [];
+    return null;
   }
-  if (!Array.isArray(list)) return [];
-  return list.filter((r): r is RepairRequest =>
-    !!r && typeof r.id === 'string' && typeof r.createdAt === 'number' && typeof r.message === 'string' &&
-    Array.isArray(r.photos) && Array.isArray(r.quotes) && ['made', 'sent', 'done'].includes(r.status) &&
-    !!findSymptom(r.item, r.symptom));
+};
+
+/** 저장된 요청서 한 건을 읽음. 화면에 그릴 수 없을 만큼 깨졌으면 null. 견적이나 사진만 깨졌으면 그것만 뺌 */
+export function parseSaved(raw: string | null, rawPhotos: string | null = null): RepairRequest | null {
+  const r = parse(raw);
+  if (!r || typeof r.id !== 'string' || typeof r.createdAt !== 'number' || typeof r.message !== 'string' ||
+    !['made', 'sent', 'done'].includes(r.status) || !findSymptom(r.item, r.symptom)) return null;
+  const photos = parse(rawPhotos);
+  return {
+    ...r,
+    place: String(r.place ?? ''),
+    photos: Array.isArray(photos) ? photos.filter((p) => typeof p === 'string') : [],
+    quotes: Array.isArray(r.quotes) ? r.quotes.filter(isQuote) : [],
+    reading: isReading(r.reading) ? r.reading : undefined,
+  };
 }

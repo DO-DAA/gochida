@@ -21,22 +21,38 @@ function particle(word: string, withFinal: string, without: string): string {
   return code % 28 ? withFinal : without;
 }
 
+/** 금액만 보고 고르면 놓치는 것. 더 낼 돈, 아직 모르는 것, 보증 없음 순서 */
+function caveats(q: Quote): string[] {
+  const more = extras(q).join('과 ');
+  const ask = unknowns(q).join(', ');
+  return [
+    more && `${more}${particle(more, '은', '는')} 따로 냅니다.`,
+    ask && `${ask}${particle(ask, '은', '는')} 아직 모릅니다.`,
+    q.warranty === 0 && '보증은 없습니다.',
+  ].filter((x): x is string => !!x);
+}
+
 /** 견적 비교의 결론. 금액이 낮아도 빠진 것이 있으면 함께 말함 */
 export function compareQuotes(quotes: Quote[]): string {
   if (quotes.length === 0) return '';
   if (quotes.length === 1) return '한 곳만 더 물어보면 비교할 수 있습니다.';
-  const sorted = [...quotes].sort((a, b) => a.price - b.price);
-  const low = sorted[0];
-  if (sorted[1].price === low.price) return `가장 낮은 금액이 ${won(low.price)}으로 같습니다. 보증 기간과 오는 날을 비교하세요.`;
-  const head = `가장 낮은 금액은 ${low.name}, ${won(low.price)}입니다.`;
-  const missing = extras(low);
-  if (missing.length) {
-    const what = missing.join('과 ');
-    return `${head} 다만 ${what}${particle(what, '은', '는')} 따로 냅니다.`;
+  const lowest = Math.min(...quotes.map((q) => q.price));
+  const low = quotes.filter((q) => q.price === lowest);
+  if (low.length === 1) {
+    const rest = caveats(low[0]).join(' ');
+    return `가장 낮은 금액은 ${low[0].name}, ${won(lowest)}입니다. ${rest ? `다만 ${rest}` : '부품값과 출장비도 포함되어 있습니다.'}`;
   }
-  const ask = unknowns(low);
-  if (ask.length) return `${head} 다만 ${ask.join(', ')}${particle(ask[ask.length - 1], '을', '를')} 아직 모릅니다.`;
-  return `${head} 부품값과 출장비도 포함되어 있습니다.`;
+  // 같은 금액이라도 한쪽에 빠진 것이 있으면 실제로 내는 돈이 다름
+  const each = low.filter((q) => caveats(q).length).map((q) => `${q.name} 견적에서 ${caveats(q).join(' ')}`);
+  return `가장 낮은 금액이 ${won(lowest)}으로 같습니다. ${each.join(' ') || '보증 기간과 오는 날을 비교하세요.'}`;
+}
+
+/** 적은 금액을 만 원 단위로 읽음. 「150,000」처럼 원으로 적었으면 만 원으로 바꿈. 읽지 못하면 0 */
+export function parsePrice(text: string): number {
+  const n = Number(text.replace(/[,\s]/g, ''));
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  // 집수리 한 건이 1억 원(1만 만 원)을 넘지 않으므로 그 이상은 원 단위로 봄
+  return Math.round((n >= 10000 ? n / 10000 : n) * 10) / 10;
 }
 
 /** 빠진 답을 묻는 글 */

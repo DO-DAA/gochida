@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { theme } from '../theme';
-import { askMessage, compareQuotes, extras, unknowns, won } from '../logic/quotes';
+import { askMessage, compareQuotes, extras, parsePrice, unknowns, won } from '../logic/quotes';
 import type { Quote } from '../logic/request';
 import { Button, Tap, TextButton } from './Tap';
 
@@ -29,7 +29,7 @@ function QuoteForm({ quote, onSave, onRemove, onCancel }: { quote?: Quote; onSav
   const [parts, setParts] = useState<boolean | null>(quote?.parts ?? null);
   const [trip, setTrip] = useState<boolean | null>(quote?.trip ?? null);
   const [warranty, setWarranty] = useState<number | null>(quote?.warranty ?? null);
-  const amount = Number(price);
+  const amount = parsePrice(price);
   const ready = !!name.trim() && amount > 0;
   return (
     <View style={styles.form}>
@@ -37,7 +37,7 @@ function QuoteForm({ quote, onSave, onRemove, onCancel }: { quote?: Quote; onSav
       <View style={styles.priceRow}>
         <TextInput
           value={price}
-          onChangeText={(t) => setPrice(t.replace(/[^\d.]/g, '').slice(0, 6))}
+          onChangeText={(t) => setPrice(t.replace(/[^\d.,]/g, '').slice(0, 12))}
           placeholder="금액"
           aria-label="금액(만 원)"
           placeholderTextColor={theme.colors.sub}
@@ -46,6 +46,7 @@ function QuoteForm({ quote, onSave, onRemove, onCancel }: { quote?: Quote; onSav
         />
         <Text style={styles.unit}>만 원</Text>
       </View>
+      <Text role="status" style={styles.read}>{!price ? '' : amount ? won(amount) : '금액을 숫자로 적어 주세요.'}</Text>
       <Pick label="부품값" options={YES_NO} value={parts} onChange={setParts} />
       <Pick label="출장비" options={YES_NO} value={trip} onChange={setTrip} />
       <Pick label="보증 기간" options={MONTHS} value={warranty} onChange={setWarranty} />
@@ -86,7 +87,7 @@ export function Quotes({ quotes, onChange, onCopy }: { quotes: Quote[]; onChange
         />
       ) : (
         <View key={q.id} style={styles.quote}>
-          <Tap onPress={() => setEditing(q.id)} aria-label={`${q.name} 견적 고치기`}>
+          <Tap disabled={editing !== null} onPress={() => setEditing(q.id)} aria-label={`${q.name} 견적 고치기`}>
             <View style={styles.quoteHead}>
               <Text style={[styles.name, { flex: 1 }]}>{q.name}</Text>
               <Text style={styles.name}>{won(q.price)}</Text>
@@ -111,7 +112,8 @@ const styles = StyleSheet.create({
   detail: { ...theme.type.small, color: theme.colors.sub },
   form: { backgroundColor: theme.colors.paper, borderRadius: theme.radius, padding: 20, marginVertical: 12 },
   input: { ...theme.type.body, color: theme.colors.ink, minHeight: 50, borderBottomWidth: 1, borderBottomColor: theme.colors.sub, paddingHorizontal: 0 },
-  priceRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 },
+  priceRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  read: { ...theme.type.small, color: theme.colors.sub, minHeight: 22, marginTop: 6 },
   unit: { ...theme.type.body, color: theme.colors.ink },
   pick: { marginTop: 8 },
   pickLabel: { ...theme.type.small, color: theme.colors.sub },

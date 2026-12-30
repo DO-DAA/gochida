@@ -6,7 +6,6 @@ import { Screen, useReady } from '../components/Screen';
 import { Button, Tap, TextButton } from '../components/Tap';
 import { useRequests } from '../context/RequestsContext';
 import { REPAIR_PRICE_GUIDES } from '../data/repairPriceGuides';
-import { findItem } from '../logic/catalog';
 import { titleOf, verdictOf, type RepairRequest, type Status } from '../logic/request';
 import { copyText, shareRequest } from '../services/send';
 import { theme } from '../theme';
@@ -42,11 +41,11 @@ export default function RequestScreen() {
   const request = requests?.find((r) => r.id === id);
   if (request) return <Detail request={request} failed={failed} problem={problem} />;
   return (
-    <Screen name="요청서" root>
+    <Screen name="요청서" root problem={problem}>
       {ready && requests && (
         <>
-          <Text role="heading" aria-level={1} style={[styles.title, { marginBottom: 12 }]}>이 기기에 없는 요청서입니다</Text>
-          <Text style={[styles.body, { marginBottom: 28 }]}>요청서는 만든 기기에만 저장됩니다.</Text>
+          <Text role="heading" aria-level={1} style={[styles.title, { marginBottom: 12 }]}>요청서를 찾지 못했습니다</Text>
+          <Text style={[styles.body, { marginBottom: 28 }]}>요청서는 만든 기기에만 저장됩니다. 지웠거나 다른 기기에서 만든 요청서는 열 수 없습니다.</Text>
           <Button title="처음으로" onPress={() => router.replace('/')} />
         </>
       )}
@@ -58,10 +57,9 @@ export default function RequestScreen() {
 function Detail({ request: r, failed, problem }: { request: RepairRequest; failed?: string; problem: string }) {
   const { update, remove } = useRequests();
   const [said, setSaid] = useState('');
-  const [height, setHeight] = useState(120);
   const [asking, setAsking] = useState(false);
   const v = verdictOf(r)!;
-  const guide = REPAIR_PRICE_GUIDES[findItem(r.item)?.guide ?? ''];
+  const guide = REPAIR_PRICE_GUIDES[v.guide ?? ''];
 
   const copy = async (text: string) => {
     try {
@@ -75,8 +73,8 @@ function Detail({ request: r, failed, problem }: { request: RepairRequest; faile
     try {
       const result = await shareRequest(r.message, r.photos);
       if (result === 'copied') setSaid('이 브라우저에서는 공유할 수 없어 글을 복사했습니다. 사진은 따로 보내 주세요.');
-      if (result === 'shared') {
-        setSaid('');
+      if (result === 'shared' || result === 'textOnly') {
+        setSaid(result === 'textOnly' && r.photos.length ? '글만 보냈습니다. 사진은 따로 보내 주세요.' : '');
         if (r.status === 'made') update(r.id, { status: 'sent' });
       }
     } catch {
@@ -85,12 +83,11 @@ function Detail({ request: r, failed, problem }: { request: RepairRequest; faile
   };
 
   return (
-    <Screen name={titleOf(r)}>
+    <Screen name={titleOf(r)} problem={problem}>
       <Text style={styles.name}>{titleOf(r)}</Text>
       <Text role="heading" aria-level={1} style={styles.title}>{v.headline}</Text>
       <Text style={styles.cause}>{v.cause}</Text>
       {!!failed && <Text role="alert" style={styles.warn}>{failed} 답하신 내용으로 요청서를 만들었습니다.</Text>}
-      {!!problem && <Text role="alert" style={styles.warn}>{problem}</Text>}
 
       {v.first && (
         <View style={v.verdict === 'call' ? styles.danger : styles.section}>
@@ -101,15 +98,18 @@ function Detail({ request: r, failed, problem }: { request: RepairRequest; faile
       {v.checks && <Section title={v.verdict === 'try' ? '직접 확인하기' : '맡기기 전에 볼 것'}><Steps lines={v.checks} /></Section>}
 
       <Section title={v.verdict === 'try' ? '그래도 안 되면 보낼 글' : '기사에게 보낼 글'}>
-        <TextInput
-          value={r.message}
-          onChangeText={(message) => update(r.id, { message })}
-          onContentSizeChange={(e) => setHeight(Math.max(120, e.nativeEvent.contentSize.height + 4))}
-          multiline
-          scrollEnabled={false}
-          aria-label="기사에게 보낼 글"
-          style={[styles.message, { height }]}
-        />
+        <View style={styles.message}>
+          {/* 같은 글을 보이지 않게 깔아 글 길이만큼 칸이 늘고 줄게 함 */}
+          <Text aria-hidden style={[styles.messageText, { opacity: 0 }]}>{r.message + '\n'}</Text>
+          <TextInput
+            value={r.message}
+            onChangeText={(message) => update(r.id, { message })}
+            multiline
+            scrollEnabled={false}
+            aria-label="기사에게 보낼 글"
+            style={[styles.messageText, styles.messageInput]}
+          />
+        </View>
         {!!r.photos.length && (
           <View style={styles.photos}>
             {r.photos.map((uri, i) => <Image key={i} source={{ uri }} style={styles.photo} accessibilityLabel={`보낼 사진 ${i + 1}`} />)}
@@ -180,7 +180,9 @@ const styles = StyleSheet.create({
   stepRow: { flexDirection: 'row', gap: 12, paddingVertical: 6 },
   stepNumber: { ...theme.type.strong, color: theme.colors.accent, width: 12 },
   step: { ...theme.type.body, color: theme.colors.ink, flex: 1 },
-  message: { ...theme.type.body, color: theme.colors.ink, backgroundColor: theme.colors.paper, borderRadius: theme.radius, padding: 20, textAlignVertical: 'top' },
+  message: { backgroundColor: theme.colors.paper, borderRadius: theme.radius },
+  messageText: { ...theme.type.body, color: theme.colors.ink, padding: 20, textAlignVertical: 'top' },
+  messageInput: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
   photos: { flexDirection: 'row', gap: 10, marginTop: 10 },
   photo: { width: 96, height: 96, borderRadius: theme.radius },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 24, marginTop: 14 },

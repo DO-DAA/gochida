@@ -6,6 +6,8 @@ export const MAX_PHOTOS = 3;
 const LONG_SIDE = 1000;
 
 export interface Picked { uri: string; base64?: string }
+/** notice=고른 사진 가운데 빠진 것이 있을 때 보여 줄 말 */
+export interface Pick { photos: Picked[]; notice: string }
 
 /**
  * 웹에서 사진을 줄여 data URI로 바꿈. 원본은 브라우저 저장 한도(약 5MB)를 한 장으로 넘길 수 있음.
@@ -25,7 +27,7 @@ async function shrink(uri: string): Promise<Picked> {
 }
 
 /** 사진 고르기. 취소하면 빈 목록, 하나도 읽지 못하면 이유를 담아 던짐 */
-export async function pickPhotos(from: 'camera' | 'library', room: number): Promise<Picked[]> {
+export async function pickPhotos(from: 'camera' | 'library', room: number): Promise<Pick> {
   if (Platform.OS !== 'web') {
     const ask = from === 'camera' ? ImagePicker.requestCameraPermissionsAsync : ImagePicker.requestMediaLibraryPermissionsAsync;
     if (!(await ask()).granted) throw new Error('설정에서 사진 접근을 허용해 주세요.');
@@ -34,11 +36,15 @@ export async function pickPhotos(from: 'camera' | 'library', room: number): Prom
   const result = from === 'camera'
     ? await ImagePicker.launchCameraAsync(options)
     : await ImagePicker.launchImageLibraryAsync({ ...options, allowsMultipleSelection: room > 1, selectionLimit: room });
-  if (result.canceled) return [];
+  if (result.canceled) return { photos: [], notice: '' };
   const assets = result.assets.slice(0, room);
-  if (Platform.OS !== 'web') return assets.map((a) => ({ uri: a.uri, base64: a.base64 ?? undefined }));
+  const over = result.assets.length - assets.length;
+  const overText = over > 0 ? `사진은 ${MAX_PHOTOS}장까지 붙일 수 있어 ${over}장은 뺐습니다.` : '';
+  if (Platform.OS !== 'web') return { photos: assets.map((a) => ({ uri: a.uri, base64: a.base64 ?? undefined })), notice: overText };
   const done = await Promise.allSettled(assets.map((a) => shrink(a.uri)));
   const ok = done.flatMap((d) => (d.status === 'fulfilled' ? [d.value] : []));
   if (!ok.length) throw new Error('이 사진은 열 수 없습니다. JPG나 PNG로 다시 골라 주세요.');
-  return ok;
+  const broken = assets.length - ok.length;
+  const brokenText = broken > 0 ? `열 수 없는 사진 ${broken}장은 뺐습니다. JPG나 PNG로 다시 골라 주세요.` : '';
+  return { photos: ok, notice: [overText, brokenText].filter(Boolean).join(' ') };
 }

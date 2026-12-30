@@ -1,4 +1,3 @@
-import { Platform } from 'react-native';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { titleOf, type PhotoReading } from '../logic/request.ts';
 import { parseReading } from '../logic/reading.ts';
@@ -7,10 +6,10 @@ const TIMEOUT_MS = 45000;
 const KEY = process.env.EXPO_PUBLIC_GEMINI_API_KEY?.trim();
 
 /**
- * 사진 분석을 쓸 수 있는지.
- * EXPO_PUBLIC_ 값은 앱 파일에 그대로 들어가 누구나 꺼내 볼 수 있음. 공개 웹판에서는 쓰지 않음
+ * 사진 분석을 쓸 수 있는지. iOS · Android 전용 파일이고, 웹은 photoReading.web.ts를 씀.
+ * EXPO_PUBLIC_ 값은 앱 파일에 그대로 들어가 누구나 꺼내 볼 수 있음
  */
-export const canReadPhotos = !!KEY && (Platform.OS !== 'web' || __DEV__);
+export const canReadPhotos = !!KEY;
 
 const prompt = (title: string) => `너는 집수리 접수 담당자다. 사용자가 고른 고장은 「${title}」이다. 사진을 보고 수리 기사에게 도움이 될 내용만 적어라.
 규칙:
@@ -28,7 +27,7 @@ export async function readPhotos(
 ): Promise<PhotoReading> {
   if (!KEY) throw new Error('사진 분석이 꺼져 있습니다.');
   const model = new GoogleGenerativeAI(KEY).getGenerativeModel({
-    model: 'gemini-2.5-flash',
+    model: 'gemini-3.5-flash-lite',
     generationConfig: { responseMimeType: 'application/json', maxOutputTokens: 2048, temperature: 0.3 },
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
