@@ -33,6 +33,8 @@ async function readAll() {
 export function RequestsProvider({ children }: { children: React.ReactNode }) {
   const [requests, setRequests] = useState<RepairRequest[] | null>(null);
   const [problem, setProblem] = useState('');
+  // 저장 알림과 따로 둠. 새 요청서가 잘 저장돼도 옛 요청서를 못 읽은 것은 그대로임
+  const [unread, setUnread] = useState('');
   const [broken, setBroken] = useState<string[]>([]);
   const latest = useRef<RepairRequest[]>([]);
   const [saver] = useState(() => createSaver(AsyncStorage, (id) => latest.current.find((r) => r.id === id), setProblem));
@@ -45,7 +47,7 @@ export function RequestsProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     readAll()
       .catch(() => {
-        setProblem(NO_READ);
+        setUnread(NO_READ);
         return { list: [], broken: [] };
       })
       // 읽는 사이에 만든 요청서가 있으면 앞에 남김
@@ -59,10 +61,14 @@ export function RequestsProvider({ children }: { children: React.ReactNode }) {
       const prefix = [REQUEST, PHOTOS].find((p) => e.key?.startsWith(p));
       if (!e.key || !prefix) return;
       const id = e.key.slice(prefix.length);
-      const saved = parseSaved(await AsyncStorage.getItem(REQUEST + id), await AsyncStorage.getItem(PHOTOS + id));
+      const raw = await AsyncStorage.getItem(REQUEST + id);
+      const saved = parseSaved(raw, await AsyncStorage.getItem(PHOTOS + id));
+      // 열지 못하던 요청서를 다른 탭에서 지웠으면 안내도 뺌
+      if (saved || raw === null) setBroken((ids) => ids.filter((x) => x !== id));
       const here = latest.current.find((r) => r.id === id);
       const others = latest.current.filter((r) => r.id !== id);
       if (saved) {
+        if (here?.photos.length && !saved.photos.length) saver.keepPhotos(id);
         // 이 탭에서 저장하지 못한 항목은 덮어쓰지 않음. 사진은 만든 뒤 바뀌지 않으므로 어느 쪽이든 있는 것을 씀
         const merged = { ...saved, ...saver.unsaved(id), photos: saved.photos.length ? saved.photos : here?.photos ?? [] };
         show([...others, merged].sort((a, b) => b.createdAt - a.createdAt));
@@ -77,7 +83,7 @@ export function RequestsProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<Value>(() => ({
     requests,
     broken,
-    problem,
+    problem: problem || unread,
     add: (r) => {
       show([r, ...latest.current]);
       void saver.add(r);
@@ -91,7 +97,7 @@ export function RequestsProvider({ children }: { children: React.ReactNode }) {
       setBroken((ids) => ids.filter((x) => x !== id));
       void saver.remove(id);
     },
-  }), [requests, broken, problem, show, saver]);
+  }), [requests, broken, problem, unread, show, saver]);
 
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

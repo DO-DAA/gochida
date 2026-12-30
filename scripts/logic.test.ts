@@ -17,8 +17,11 @@ test('위험한 고장은 먼저 할 일이 있고, 직접 해 보라고 하지 
       const at = `${item.key}/${s.key}`;
       assert.ok(s.avoid.length > 0, at);
       assert.ok(!s.guide || REPAIR_PRICE_GUIDES[s.guide], `${at} 참고값`);
-      // 물이 새면 밸브보다 젖은 전기가 먼저
-      if (s.key === 'leak') assert.match(s.first![0], /차단기부터/, at);
+      // 물이 새면 젖은 차단기함을 만지지 말라는 말, 차단기, 밸브 순서
+      if (s.key === 'leak' || s.key === 'wet') {
+        const order = [/차단기함까지 젖었으면/, /차단기(부터|를) 내리세요/].map((line) => s.first!.findIndex((x) => line.test(x)));
+        assert.ok(order[0] === 0 && order[1] > 0, at);
+      }
       // 위험하거나 물이 새면 남은 질문보다 할 일이 먼저 나옴
       if (s.key === 'leak' || s.verdict === 'call') assert.ok(s.gate && s.first?.length && !s.checks, at);
       if (s.verdict === 'try') assert.ok(s.checks?.length, at);
@@ -94,6 +97,19 @@ test('저장하지 못한 것은 기억했다가 자리가 나면 다시 저장�
   assert.deepEqual([b.state.problem, b.saved.has(PHOTOS + 'b'), b.saved.has(REQUEST + 'a')], ['', true, false]);
 });
 
+test('다른 탭이 지운 사진은 이 탭이 기억했다가 자리가 나면 다시 저장함', async () => {
+  const b = box(1200);
+  await b.saver.add(b.make('a', 700));
+  b.saved.delete(PHOTOS + 'a');
+  b.state.room = 300;
+  b.saver.keepPhotos('a');
+  await b.saver.retry();
+  assert.equal(b.state.problem, NO_PHOTOS);
+  b.state.room = 1200;
+  await b.saver.update('a', { message: 'n' });
+  assert.deepEqual([b.state.problem, b.saved.has(PHOTOS + 'a')], ['', true]);
+});
+
 test('글도 저장하지 못하면 알리고, 막힌 저장소에서는 지우라고 하지 않음', async () => {
   const b = box(10);
   await b.saver.add(b.make('a'));
@@ -149,6 +165,8 @@ test('손상된 저장 기록은 버리고 나머지는 살림', () => {
   assert.equal(read({ ...ok, reading: { suspect: '', seen: [{}], unsure: [] } })?.reading, undefined);
   const half = read({ ...ok, quotes: [{}, q('A', 8)], reading: {} }, '깨짐');
   assert.deepEqual([half?.quotes.length, half?.lostQuotes, half?.reading, half?.photos], [1, 1, undefined, []]);
+  // 고쳐서 다시 저장한 뒤에도 안내가 남음
+  assert.equal(read(half)?.lostQuotes, 1);
 });
 
 test('금액은 만 원으로 읽고, 원으로 적은 것은 바꿈', () => {

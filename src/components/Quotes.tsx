@@ -67,7 +67,9 @@ const describe = (q: Quote) => {
 
 /** 실제로 받은 견적을 적어 같은 기준으로 비교함 */
 export function Quotes({ quotes, onChange, onCopy }: { quotes: Quote[]; onChange: (q: Quote[]) => void; onCopy: (text: string) => void }) {
-  const [editing, setEditing] = useState<string | null>(null);
+  const [picked, setEditing] = useState<string | null>(null);
+  // 고치던 견적을 다른 탭에서 지웠으면 닫힌 것으로 봄. 아니면 나머지 견적을 누를 수 없음
+  const editing = picked === 'new' || quotes.some((q) => q.id === picked) ? picked : null;
   const close = () => setEditing(null);
   const sorted = [...quotes].sort((a, b) => a.price - b.price);
   return (

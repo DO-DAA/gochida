@@ -135,7 +135,12 @@ function Detail({ request: r, failed, problem }: { request: RepairRequest; faile
       </Section>
 
       <Section title="받은 견적">
-        {!!r.lostQuotes && <Text role="alert" style={[styles.warn, { marginTop: 0, marginBottom: 8 }]}>저장된 내용이 깨져 열지 못한 견적이 {r.lostQuotes}건 있습니다. 다시 적어 주세요.</Text>}
+        {!!r.lostQuotes && (
+          <View style={{ marginBottom: 8 }}>
+            <Text role="alert" style={[styles.warn, { marginTop: 0 }]}>저장된 내용이 깨져 열지 못한 견적이 {r.lostQuotes}건 있습니다. 다시 적어 주세요.</Text>
+            <TextButton title="안내 닫기" onPress={() => update(r.id, { lostQuotes: 0 })} />
+          </View>
+        )}
         <Quotes quotes={r.quotes} onChange={(quotes) => update(r.id, { quotes })} onCopy={(text) => void copy(text)} />
       </Section>
 

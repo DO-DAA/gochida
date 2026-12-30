@@ -138,7 +138,8 @@ export function parseSaved(raw: string | null, rawPhotos: string | null = null):
     what: typeof r.what === 'string' ? r.what : undefined,
     photos: Array.isArray(photos) ? photos.filter((p) => typeof p === 'string') : [],
     quotes,
-    lostQuotes: Array.isArray(r.quotes) ? r.quotes.length - quotes.length : 0,
+    // 한 번 고쳐 저장하면 깨진 견적은 사라지므로, 전에 센 수에 더해 안내가 남게 함
+    lostQuotes: (Number.isInteger(r.lostQuotes) ? r.lostQuotes : 0) + (Array.isArray(r.quotes) ? r.quotes.length - quotes.length : 0),
     reading: isReading(r.reading) ? r.reading : undefined,
   };
 }

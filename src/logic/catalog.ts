@@ -46,12 +46,14 @@ export interface Item {
 }
 
 // 안전 수칙 화면과 요청서가 같은 문장을 씀. 한쪽만 고쳐 서로 달라지지 않게 함
+/** 차단기를 내리라는 말보다 앞에 둠. 순서대로 따라 하다 젖은 차단기함을 만지지 않게 함 */
+const WET_BREAKER = '차단기함까지 젖었으면 만지지 말고 나와서 119에 신고하세요.';
 /** 젖은 전기가 먼저, 물은 그다음 */
-const WET_POWER = '젖은 곳 가까이에 콘센트나 전기제품이 있으면 차단기부터 내리세요. 마른 바닥에 서서 마른 손으로 내리세요.';
+const WET_POWER = '콘센트나 전기제품 주변이 젖었으면 마른 바닥에 서서 마른 손으로 차단기부터 내리세요.';
 /** 전기가 살아 있는 젖은 곳에 손을 넣지 않게 밸브보다 앞에 둠 */
-const STAY_OUT = '차단기를 내리지 못했으면 젖은 곳에 들어가지 마세요.';
-const valve = (near: string) => `${near} 밸브를 잠그세요. 들어갈 수 없거나 못 찾으면 수도 계량기 옆 밸브를 잠그세요.`;
-export const WATER_FIRST = [WET_POWER, STAY_OUT, valve('가까운')];
+const STAY_OUT = '차단기를 못 내렸으면 젖은 곳에 들어가지 마세요.';
+const valve = (near: string) => `${near} 밸브를 잠그세요. 못 잠그면 수도 계량기 옆 밸브를 잠그세요.`;
+export const WATER_FIRST = [WET_BREAKER, WET_POWER, STAY_OUT, valve('가까운')];
 export const POWER_FIRST = [
   '연기나 불꽃이 보이면 바로 나와서 119에 신고하세요.',
   '보이지 않으면 차단기를 내리고 다시 올리지 마세요.',
@@ -125,7 +127,7 @@ export const ITEMS: Item[] = [
       {
         key: 'leak', label: '변기에서 물이 새요', noun: '변기', verdict: 'hire', headline: '전기와 물부터 끊고 맡기세요', gate: 'do',
         cause: '바닥 연결부나 물탱크 부품이 닳은 경우가 많습니다.',
-        first: ['비데나 콘센트가 젖었으면 차단기부터 내리세요. 마른 바닥에 서서 마른 손으로 내리세요.', STAY_OUT, valve('변기 옆'), '관리사무소에 알려 아랫집에 물이 새는지 확인하세요.'],
+        first: [WET_BREAKER, '비데나 콘센트가 젖었으면 마른 바닥에 서서 마른 손으로 차단기부터 내리세요.', STAY_OUT, valve('변기 옆'), '관리사무소에 알려 아랫집 누수도 확인하세요.'],
         avoid: ['변기를 직접 들어내는 일'],
         photo: '물이 고이는 바닥과 변기 옆면',
       },
@@ -214,7 +216,7 @@ export const ITEMS: Item[] = [
       {
         key: 'dead', label: '불이 안 켜져요', noun: '조명', verdict: 'try', headline: '전구와 차단기부터 확인하세요',
         cause: '전구 수명이 다했거나 차단기가 내려간 경우가 많습니다.',
-        checks: ['같은 방의 다른 전등과 콘센트도 안 되는지 보세요.', '차단기가 내려갔으면 한 번만 올려 보세요. 다시 내려가면 멈추세요.', '차단기를 내리고 전구를 바꿔 끼워 보세요.'],
+        checks: ['같은 방의 다른 전등과 콘센트도 안 되는지 보세요.', '내려간 차단기는 탄 냄새나 물기가 없을 때 한 번만 올리세요. 또 내려가면 더 올리지 마세요.', '차단기를 내리고 전구를 바꿔 끼워 보세요.'],
         avoid: [NO_WIRES],
         photo: '전등 전체와 스위치',
         guide: 'electric',
@@ -294,7 +296,7 @@ export const ITEMS: Item[] = [
       {
         key: 'wet', label: '벽이나 바닥이 젖었어요', noun: '누수', verdict: 'call', headline: '전기부터 끊고 관리사무소에 알리세요', gate: 'do',
         cause: '윗집이나 벽 속 배관에서 물이 새는 상태일 수 있습니다. 새는 곳부터 찾아야 합니다.',
-        first: [WET_POWER, STAY_OUT, '관리사무소와 윗집에 바로 알리고 젖은 곳을 날짜가 보이게 찍어 두세요.'],
+        first: [WET_BREAKER, WET_POWER, STAY_OUT, '관리사무소와 윗집에 바로 알리고 젖은 곳을 날짜가 보이게 찍어 두세요.'],
         avoid: ['물이 새는 곳을 찾기 전에 도배부터 하는 일'],
         photo: '젖은 범위 전체와 천장',
       },

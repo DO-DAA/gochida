@@ -10,7 +10,7 @@ export const PHOTOS = 'gochida.photos.';
 export const NO_PHOTOS = '저장 공간이 부족해 사진은 저장하지 못했습니다. 화면을 닫기 전에 보내 주세요.';
 export const NO_ROOM = '저장 공간이 부족해 저장하지 못했습니다. 글을 복사해 두거나 지난 요청서를 지워 주세요.';
 export const BLOCKED = '지금은 저장할 수 없습니다. 화면을 닫기 전에 글을 복사해 두세요.';
-export const NOT_REMOVED = '지우지 못했습니다. 다시 해 주세요.';
+export const NOT_REMOVED = '저장된 요청서를 지우지 못했습니다. 다음에 열면 목록에 다시 보일 수 있습니다.';
 
 interface Storage {
   setItem(key: string, value: string): Promise<void>;
@@ -90,6 +90,8 @@ export function createSaver(storage: Storage, find: (id: string) => RepairReques
     },
     /** 이 탭에서 바꿨지만 아직 저장하지 못한 항목 */
     unsaved: (id: string) => texts.get(id),
+    /** 다른 탭이 자리를 만들려고 지운 사진. 이 탭에 남아 있으니 자리가 나면 다시 저장함 */
+    keepPhotos: (id: string) => void photos.add(id),
     /** 저장하지 못한 것이 남아 있으면 다시 해 봄 */
     retry: () => (texts.size || photos.size ? run() : queue),
     remove: async (id: string) => {

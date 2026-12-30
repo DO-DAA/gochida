@@ -194,7 +194,8 @@ export default function NewRequest() {
     // 만든 뒤에는 뒤로 가기가 질문이 아니라 첫 화면으로 가게 함. 질문 도중 새로 고쳤으면 맨 앞 화면도 질문이라 첫 화면으로 바꿈
     if (router.canDismiss()) router.dismissAll();
     router.replace('/');
-    router.push({ pathname: '/request', params: { id, ...(failed && { failed }) } });
+    // 바로 이어서 열면 방문 기록에 첫 화면이 남지 않아 브라우저 뒤로 가기가 질문으로 감
+    setTimeout(() => router.push({ pathname: '/request', params: { id, ...(failed && { failed }) } }), 0);
   };
 
   return (
@@ -237,8 +238,8 @@ const styles = StyleSheet.create({
   option: { minHeight: 64, justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: theme.colors.line },
   optionText: { ...theme.type.head, fontWeight: '500', color: theme.colors.ink },
   input: { ...theme.type.head, fontWeight: '500', color: theme.colors.ink, minHeight: 60, marginTop: 24, marginBottom: 24, borderBottomWidth: 1, borderBottomColor: theme.colors.sub },
-  danger: { backgroundColor: theme.colors.dangerPaper, borderRadius: theme.radius, padding: 24, marginBottom: 20 },
-  stepRow: { flexDirection: 'row', gap: 14, marginTop: 18 },
+  danger: { backgroundColor: theme.colors.dangerPaper, borderRadius: theme.radius, padding: 22, marginBottom: 20 },
+  stepRow: { flexDirection: 'row', gap: 14, marginTop: 14 },
   stepNumber: { ...theme.type.head, color: theme.colors.danger, width: 14 },
   step: { ...theme.type.head, fontWeight: '500', color: theme.colors.ink, flex: 1 },
   photos: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 24 },
